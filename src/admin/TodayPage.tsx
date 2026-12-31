@@ -15,6 +15,10 @@ import { attentionLabel, formatWait, initials, stageLabel } from '../lib/format'
 import { formatPrice } from '../lib/properties'
 import { completeFollowUp, needsAttentionNow, setFollowUp, waitingMs } from '../mock/store'
 import type { Conversation, Message } from '../types'
+import { Count, Land, RiseTitle } from './motionPrimitives'
+
+const fmtAed = (n: number) => formatPrice(Math.round(n))
+const fmtInt = (n: number) => String(Math.round(n))
 
 const GROUPS: Array<{ id: FollowUpGroup; title: string; empty: string }> = [
   { id: 'overdue', title: 'Overdue', empty: 'Nothing overdue.' },
@@ -62,7 +66,7 @@ export function TodayPage() {
       <div className="mx-auto max-w-4xl">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="font-display text-3xl">Today</h1>
+            <RiseTitle text="Today" />
             <p className="mt-1 text-sm text-text-muted tabular-nums">
               {overdueLeads.length + laterLeads.length === 0
                 ? 'No follow-ups left for today.'
@@ -98,12 +102,12 @@ export function TodayPage() {
         </div>
 
         {/* Clean daily focus strip */}
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <FocusStat label="Overdue" value={String(overdueLeads.length)} urgent={overdueLeads.length > 0} />
-          <FocusStat label="Due today" value={String(laterLeads.length)} />
-          <FocusStat label="Quiet hot leads" value={String(quietHotCount)} />
-          <FocusStat label="Overdue value" value={formatPrice(atRiskValue)} />
-        </div>
+        <Land i={0} label="Today summary" className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <FocusStat label="Overdue" value={overdueLeads.length} format={fmtInt} urgent={overdueLeads.length > 0} delay={0.05} />
+          <FocusStat label="Due today" value={laterLeads.length} format={fmtInt} delay={0.1} />
+          <FocusStat label="Quiet hot leads" value={quietHotCount} format={fmtInt} delay={0.15} />
+          <FocusStat label="Overdue value" value={atRiskValue} format={fmtAed} delay={0.2} />
+        </Land>
 
         <div role="status">
           <AnimatePresence>
@@ -141,12 +145,15 @@ export function TodayPage() {
           </AnimatePresence>
         </div>
 
-        {GROUPS.map((group) => {
+        {GROUPS.map((group, gi) => {
           const items = inGroup(group.id)
           return (
-            <section key={group.id} className="mt-6" aria-label={group.title}>
+            <Land key={group.id} i={gi + 1} className="mt-6" label={group.title}>
               <h2 className={`font-semibold ${group.id === 'overdue' && items.length ? 'text-urgent' : 'text-ink'}`}>
-                {group.title} <span className="font-normal text-text-muted tabular-nums">{items.length}</span>
+                {group.title}{' '}
+                <span className="font-normal text-text-muted tabular-nums">
+                  <Count value={items.length} format={fmtInt} duration={0.6} />
+                </span>
               </h2>
               {items.length === 0 ? (
                 <p className="mt-1 text-sm text-text-muted">{group.empty}</p>
@@ -163,7 +170,7 @@ export function TodayPage() {
                   ))}
                 </ul>
               )}
-            </section>
+            </Land>
           )
         })}
       </div>
@@ -171,12 +178,24 @@ export function TodayPage() {
   )
 }
 
-function FocusStat({ label, value, urgent }: { label: string; value: string; urgent?: boolean }) {
+function FocusStat({
+  label,
+  value,
+  format,
+  urgent,
+  delay = 0,
+}: {
+  label: string
+  value: number
+  format: (n: number) => string
+  urgent?: boolean
+  delay?: number
+}) {
   return (
     <div className="rounded-2xl border border-line bg-surface px-4 py-3 shadow-sm">
       <p className="text-xs text-text-muted">{label}</p>
       <p className={`mt-1 font-display text-2xl font-semibold tabular-nums ${urgent ? 'text-urgent' : 'text-ink'}`}>
-        {value}
+        <Count value={value} format={format} duration={0.85} delay={delay} />
       </p>
     </div>
   )

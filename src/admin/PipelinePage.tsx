@@ -16,6 +16,10 @@ import { stageLabel } from '../lib/format'
 import { formatPrice } from '../lib/properties'
 import { setLeadStage } from '../mock/store'
 import type { Conversation, LeadScore, LeadStage } from '../types'
+import { Count, RiseTitle } from './motionPrimitives'
+
+const fmtAed = (n: number) => formatPrice(Math.round(n))
+const fmtInt = (n: number) => String(Math.round(n))
 
 const STAGES: LeadStage[] = ['new', 'contacted', 'qualified', 'proposal', 'won', 'lost']
 
@@ -108,10 +112,16 @@ export function PipelinePage() {
     <div className="flex min-h-0 flex-1 flex-col p-4 md:p-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl">Pipeline</h1>
+          <RiseTitle text="Pipeline" />
           <p className="mt-1 text-sm text-text-muted tabular-nums">
-            <strong className="text-ink">{formatPrice(activePipelineTotal)}</strong> active ·{' '}
-            <strong className="text-ink">{formatPrice(wonTotal)}</strong> won · values estimated from brief/listings
+            <strong className="text-ink">
+              <Count value={activePipelineTotal} format={fmtAed} duration={0.85} />
+            </strong>{' '}
+            active ·{' '}
+            <strong className="text-ink">
+              <Count value={wonTotal} format={fmtAed} duration={0.85} delay={0.08} />
+            </strong>{' '}
+            won · values estimated from brief/listings
           </p>
         </div>
         <div
@@ -217,11 +227,11 @@ export function PipelinePage() {
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-sm font-semibold text-ink">{stageLabel(stage)}</h2>
                   <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-semibold text-text-muted tabular-nums">
-                    {leads.length}
+                    <Count value={leads.length} format={fmtInt} duration={0.6} />
                   </span>
                 </div>
                 <p className="mt-1 text-xs font-semibold text-action-dark tabular-nums">
-                  {formatPrice(stageValue)}
+                  <Count value={stageValue} format={fmtAed} duration={0.8} />
                 </p>
               </header>
 
