@@ -64,6 +64,8 @@ export function createSeedState(): SupportState {
       agentName: null,
       needsAttention: true,
       attentionReason: 'human_requested',
+      escalationStep: 'requested',
+      escalationQuery: 'Is the Skyline Residence (AED 3.8M) price flexible?',
       leadStage: 'qualified',
       leadScore: 'hot',
       summary:

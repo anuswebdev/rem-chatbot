@@ -495,11 +495,14 @@ select {
 
 @media (prefers-reduced-motion: reduce) {
   .rem-mesh i,
-  .rem-ping::after {
+  .rem-ping::after,
+  .rem-bell-shaking,
+  .rem-bell-ping::after {
     animation: none;
   }
 }
 
+<<<<<<< HEAD
 /* Human-request alert: keeps shaking until the chat is taken over. */
 .rem-shake {
   animation: rem-shake 1.4s ease-in-out infinite;
@@ -515,4 +518,40 @@ select {
 }
 @keyframes rem-glow {
   50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.3); }
+=======
+/* Attention-grabbing bell ringing animation for urgent admin notifications */
+.rem-bell-shaking {
+  transform-origin: 50% 4px;
+  animation: rem-bell-ring 1.5s ease-in-out infinite;
+}
+
+@keyframes rem-bell-ring {
+  0%, 100% { transform: rotate(0deg); }
+  8% { transform: rotate(18deg); }
+  16% { transform: rotate(-16deg); }
+  24% { transform: rotate(14deg); }
+  32% { transform: rotate(-12deg); }
+  40% { transform: rotate(8deg); }
+  48% { transform: rotate(-6deg); }
+  56% { transform: rotate(3deg); }
+  64% { transform: rotate(0deg); }
+}
+
+.rem-bell-ping {
+  position: relative;
+}
+.rem-bell-ping::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  border: 2px solid #ef4444;
+  opacity: 0;
+  pointer-events: none;
+  animation: rem-bell-pulse 1.8s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+@keyframes rem-bell-pulse {
+  0% { transform: scale(0.88); opacity: 0.85; }
+  75%, 100% { transform: scale(1.38); opacity: 0; }
+>>>>>>> b7575df0991066f4ab5e2a7862f23641b1c777a1
 }

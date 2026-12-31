@@ -27,7 +27,7 @@ export function InboxPage() {
   const [showLead, setShowLead] = useState(
     () => params.has('details') || (typeof window !== 'undefined' && window.innerWidth >= 1280),
   )
-  const [mobilePane, setMobilePane] = useState<'list' | 'chat'>(params.has('chat') ? 'chat' : 'list')
+  const mobilePane: 'list' | 'chat' = params.has('chat') ? 'chat' : 'list'
   const composerRef = useRef<ChatPaneHandle | null>(null)
 
   useEffect(() => {
@@ -116,7 +116,6 @@ export function InboxPage() {
           onFilter={setFilter}
           onSelect={(id) => {
             setParams({ chat: id }, { replace: true })
-            setMobilePane('chat')
           }}
         />
       </motion.div>
@@ -139,7 +138,7 @@ export function InboxPage() {
             detailsOpen={showLead}
             detailsHasTakeover={detailsHasTakeover}
             composerRef={composerRef}
-            onBack={() => setMobilePane('list')}
+            onBack={() => setParams({}, { replace: true })}
             onToggleLead={() => setShowLead((value) => !value)}
           />
         ) : (
