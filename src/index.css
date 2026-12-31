@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Jost", ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #052844;
+  --color-teal: #3e7dbf;
+  --color-teal-dark: #2c598c;
+  --color-sand: #f5f8ff;
+  --color-coral: #98060b;
+  --color-paper: #f8f9ff;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background: var(--color-paper);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Conversation surface */
+.wa-wall { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='none' stroke='%233e7dbf' stroke-opacity='0.13' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 30l14-12 14 12v16H12zM22 46V36h8v10'/%3E%3Ccircle cx='82' cy='28' r='7'/%3E%3Cpath d='M87 33l15 15m-6-6l-4 4'/%3E%3Cpath d='M30 76c-8 0-12 6-12 11 0 8 12 19 12 19s12-11 12-19c0-5-4-11-12-11z'/%3E%3Ccircle cx='30' cy='88' r='4'/%3E%3Cpath d='M72 78h32v20H86l-10 8v-8h-4z'/%3E%3C/svg%3E"), #eef3fb; }
+.wa-in { background: var(--color-white); }
+.wa-out { background: #d3e6fa; }
+.wa-note { background: #fff4cc; }
+.ticks { color: #7d8ea3; }
+.ticks.read { color: #1d9bf0; }
+.wa-dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; animation: wa-blink 1.2s infinite; }
+.wa-dot:nth-child(2) { animation-delay: 0.2s; }
+.wa-dot:nth-child(3) { animation-delay: 0.4s; }
+@keyframes wa-blink { 0%, 60%, 100% { opacity: 0.3; } 30% { opacity: 1; } }
+
+/* Admin dark mode */
+.theme-dark {
+  color-scheme: dark;
+  --color-black: #ffffff;
+  --color-ink: #e6edf7;
+  --color-sand: #1a2a42;
+  --color-teal-dark: #9cc4ef;
+  --color-coral: #ff7a80;
+  color: var(--color-ink);
+}
+.theme-dark .bg-white { background-color: #111d30; }
+.theme-dark .bg-ink { background-color: #3e7dbf; }
+.theme-dark .bg-coral { background-color: #b3232a; }
+.theme-dark .wa-wall { background-color: #0a1322; }
+.theme-dark .wa-in { background-color: #1a2a42; }
+.theme-dark .wa-out { background-color: #1f4a73; }
+.theme-dark .wa-note { background-color: #5a4a12; }
