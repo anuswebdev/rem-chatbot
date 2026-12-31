@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { motion } from 'motion/react'
 import { NavLink, Outlet } from 'react-router-dom'
 import {
   CalendarCheck,
@@ -31,7 +32,7 @@ const NAV = [
   { to: '/admin/settings', label: 'Settings', icon: Settings },
 ]
 
-const railButton = 'grid h-10 w-10 place-items-center rounded-xl text-white/70 hover:bg-white/10 hover:text-white'
+const railButton = 'grid h-11 w-11 place-items-center rounded-xl text-white/80 hover:bg-white/10 hover:text-white'
 
 function notify(prefs: AdminPrefs, title: string, body: string) {
   if (prefs.sound) {
@@ -96,9 +97,9 @@ export function AdminLayout() {
   }, [])
 
   return (
-    <div className={`flex h-screen overflow-hidden bg-sand text-ink ${prefs.dark ? 'theme-dark' : ''}`}>
-      <aside className="hidden w-[76px] shrink-0 flex-col items-center bg-[#052844] py-3 text-white md:flex">
-        <img src={REM_LOGO} alt="REM" className="w-12 rounded-md bg-[#fff] px-1 py-1" />
+    <div className={`flex h-screen overflow-hidden bg-paper text-ink ${prefs.dark ? 'theme-dark' : ''}`}>
+      <aside className="hidden w-[80px] shrink-0 flex-col items-center bg-[#052844] py-4 text-white md:flex">
+        <img src={REM_LOGO} alt="REM" className="w-12 rounded-md bg-white px-1 py-1" />
         <nav className="mt-4 flex min-h-0 flex-1 flex-col gap-1 overflow-auto">
           {NAV.map((item) => (
             <NavLink
@@ -106,22 +107,39 @@ export function AdminLayout() {
               to={item.to}
               end
               className={({ isActive }) =>
-                `relative flex w-16 flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-medium ${
-                  isActive ? 'bg-white/15 text-white' : 'text-white/65 hover:bg-white/10 hover:text-white'
+                `relative flex min-h-[44px] w-16 flex-col items-center justify-center gap-1 rounded-xl py-2 text-[11px] font-medium transition-colors ${
+                  isActive ? 'text-white' : 'text-white/75 hover:bg-white/10 hover:text-white'
                 }`
               }
             >
-              <item.icon size={20} />
-              {item.label}
-              {badges[item.to] ? (
-                <span className="absolute right-2 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-teal px-1 text-[10px] font-bold">
-                  {badges[item.to]}
-                </span>
-              ) : null}
+              {({ isActive }) => (
+                <>
+                  {isActive ? (
+                    <motion.span
+                      layoutId="admin-nav-active"
+                      className="absolute inset-0 rounded-xl bg-white/15"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    />
+                  ) : null}
+                  <item.icon size={20} className="relative z-10" />
+                  <span className="relative z-10">{item.label}</span>
+                  {badges[item.to] ? (
+                    <span className="absolute right-1.5 top-1 z-10 grid h-4 min-w-4 place-items-center rounded-full bg-action px-1 text-[10px] font-bold text-white tabular-nums">
+                      {badges[item.to]}
+                    </span>
+                  ) : null}
+                </>
+              )}
             </NavLink>
           ))}
         </nav>
-        <button type="button" onClick={() => setPalette(true)} className={railButton} aria-label="Quick search" title="Quick search (Ctrl/⌘ K)">
+        <button
+          type="button"
+          onClick={() => setPalette(true)}
+          className={railButton}
+          aria-label="Quick search"
+          title="Quick search (Ctrl/⌘ K)"
+        >
           <Search size={18} />
         </button>
         <button
@@ -137,7 +155,7 @@ export function AdminLayout() {
           to="/admin/settings"
           title={`${agentName} · ${config.availability}`}
           aria-label={`${agentName}, ${config.availability}`}
-          className="relative mt-2 grid h-10 w-10 place-items-center rounded-full bg-teal text-sm font-semibold"
+          className="relative mt-2 grid h-11 w-11 place-items-center rounded-full bg-action text-sm font-semibold text-white"
         >
           {initials(agentName)}
           <span
@@ -148,15 +166,32 @@ export function AdminLayout() {
         </NavLink>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-2 border-b border-black/5 bg-white px-3 py-3 md:hidden">
-          <img src={REM_LOGO} alt="REM Admin" className="h-8 w-auto" />
+        <header className="flex items-center gap-2 border-b border-line bg-surface px-3 py-2 md:hidden">
+          <img src={REM_LOGO} alt="REM Admin" className="h-8 w-auto rounded bg-white p-0.5" />
           <nav className="flex min-w-0 flex-1 gap-1 overflow-auto text-sm">
             {NAV.map((item) => (
-              <NavLink key={item.to} to={item.to} end className="shrink-0 rounded-lg px-2 py-1 hover:bg-black/5">
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end
+                className={({ isActive }) =>
+                  `inline-flex min-h-[44px] shrink-0 items-center rounded-lg px-3 font-medium ${
+                    isActive ? 'bg-action text-white' : 'text-ink hover:bg-surface-muted'
+                  }`
+                }
+              >
                 {item.label}
               </NavLink>
             ))}
           </nav>
+          <button
+            type="button"
+            onClick={() => updatePrefs({ dark: !prefs.dark })}
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-ink hover:bg-surface-muted"
+            aria-label="Toggle dark mode"
+          >
+            {prefs.dark ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
         </header>
         <Outlet />
       </div>

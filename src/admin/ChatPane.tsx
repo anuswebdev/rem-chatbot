@@ -1,6 +1,8 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useImperativeHandle, useRef, useState, type RefObject } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import {
   ArrowLeft,
+  Check,
   ChevronDown,
   Hand,
   House,
@@ -11,6 +13,7 @@ import {
   Search,
   Send,
   Smile,
+  Sparkles,
   Trash2,
   X,
   Zap,
@@ -44,18 +47,25 @@ import type {
 } from '../types'
 import { MessageBubble } from './MessageBubble'
 
+export interface ChatPaneHandle {
+  setReply: (text: string) => void
+}
+
 interface Props {
   conversation: Conversation
   messages: Message[]
   activity: BotActivity | null | undefined
   cannedReplies: CannedReply[]
   detailsOpen: boolean
+  composerRef?: RefObject<ChatPaneHandle | null>
   onBack: () => void
   onToggleLead: () => void
 }
 
-const toolButton = 'grid h-10 w-10 shrink-0 place-items-center rounded-full text-black/55 hover:bg-sand'
-const textButton = 'shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold hover:bg-sand'
+const toolButton =
+  'grid h-11 w-11 shrink-0 place-items-center rounded-full text-text-muted hover:bg-surface-muted hover:text-ink'
+const textButton =
+  'inline-flex min-h-[44px] shrink-0 items-center rounded-full px-3 text-xs font-semibold hover:bg-surface-muted'
 
 export function ChatPane({
   conversation,
@@ -63,6 +73,7 @@ export function ChatPane({
   activity,
   cannedReplies,
   detailsOpen,
+  composerRef,
   onBack,
   onToggleLead,
 }: Props) {
@@ -80,6 +91,7 @@ export function ChatPane({
   const visitor = useVisitors().find((item) => item.conversationId === conversation.id)
   const scroller = useRef<HTMLDivElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const typingTimer = useRef<number | null>(null)
   const locked = conversation.handler === 'bot'
   const elapsed = activity ? Math.max(0, Math.floor((now - activity.startedAt) / 1000)) : 0
@@ -92,6 +104,20 @@ export function ChatPane({
   useEffect(() => {
     markAdminRead(conversation.id)
   }, [conversation.id, conversation.unreadAdmin, messages.length])
+
+  useImperativeHandle(composerRef, () => ({
+    setReply(text: string) {
+      setDraft(text)
+      textareaRef.current?.focus()
+    },
+  }))
+
+  useEffect(() => {
+    const el = textareaRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(128, el.scrollHeight)}px`
+  }, [draft])
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
@@ -184,33 +210,46 @@ export function ChatPane({
         if (event.key === 'Escape') setPopover(null)
       }}
     >
-      <header className="flex items-center gap-2 border-b border-black/5 bg-white px-4 py-3">
-        <button type="button" className="rounded-lg p-1 md:hidden" onClick={onBack} aria-label="Back to chats">
+      <header className="flex items-center gap-2 border-b border-line bg-surface px-4 py-2">
+        <button
+          type="button"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-ink hover:bg-surface-muted md:hidden"
+          onClick={onBack}
+          aria-label="Back to chats"
+        >
           <ArrowLeft size={18} />
         </button>
-        <div className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal/15 text-sm font-semibold text-teal-dark">
+        <div className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-action/15 text-sm font-semibold text-action-dark">
           {initials(conversation.visitorName)}
-          {visitor ? <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-[#22a861]" /> : null}
+          {visitor ? (
+            <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-surface bg-[#22a861]" />
+          ) : null}
         </div>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-sm font-semibold">{conversation.visitorName}</h2>
-          <p className="truncate text-xs text-black/50">
-            {wait > 0 ? <span className="font-semibold text-coral">Waiting {formatWait(wait)} · </span> : null}
-            <span className={conversation.customerTyping || visitor ? 'font-medium text-teal' : ''}>{status}</span>
+          <h2 className="truncate text-sm font-semibold text-ink">{conversation.visitorName}</h2>
+          <p className="truncate text-xs text-text-muted tabular-nums">
+            {wait > 0 ? <span className="font-semibold text-urgent">Waiting {formatWait(wait)} · </span> : null}
+            <span className={conversation.customerTyping || visitor ? 'font-medium text-action-dark' : ''}>
+              {status}
+            </span>
             {' · '}
             {stageLabel(conversation.leadStage)}
             {conversation.assignedTo ? ` · ${conversation.assignedTo}` : ''}
           </p>
         </div>
         {!locked ? (
-          <button type="button" onClick={() => handBack(conversation.id)} className={`${textButton} text-teal-dark`}>
+          <button
+            type="button"
+            onClick={() => handBack(conversation.id)}
+            className={`${textButton} text-action-dark`}
+          >
             Hand to bot
           </button>
         ) : null}
         <button
           type="button"
           onClick={() => togglePin(conversation.id)}
-          className={conversation.pinned ? `${toolButton} !text-teal` : toolButton}
+          className={conversation.pinned ? `${toolButton} !text-action-dark` : toolButton}
           aria-label="Pin chat"
           aria-pressed={Boolean(conversation.pinned)}
           title={conversation.pinned ? 'Unpin chat' : 'Pin chat'}
@@ -230,7 +269,7 @@ export function ChatPane({
           <Search size={16} />
         </button>
         {conversation.resolved ? (
-          <span className="shrink-0 text-xs font-semibold text-teal">Resolved</span>
+          <span className="shrink-0 text-xs font-semibold text-action-dark">Resolved</span>
         ) : (
           <button type="button" onClick={() => resolveChat(conversation.id)} className={textButton}>
             Resolve
@@ -240,8 +279,10 @@ export function ChatPane({
           type="button"
           onClick={onToggleLead}
           aria-pressed={detailsOpen}
-          className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${
-            detailsOpen ? 'bg-teal text-white' : 'border border-black/10 hover:bg-sand'
+          className={`inline-flex min-h-[44px] shrink-0 items-center rounded-full px-4 text-xs font-semibold ${
+            detailsOpen
+              ? 'bg-action text-white'
+              : 'border border-line text-ink hover:bg-surface-muted'
           }`}
         >
           Details
@@ -255,7 +296,7 @@ export function ChatPane({
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search in this chat"
           aria-label="Search messages"
-          className="border-b border-black/5 bg-white px-4 py-2 text-sm outline-none"
+          className="min-h-[44px] border-b border-line bg-surface px-4 py-2 text-sm text-ink outline-none placeholder:text-text-muted"
         />
       ) : null}
 
@@ -268,20 +309,24 @@ export function ChatPane({
             setAway(box.scrollHeight - box.scrollTop - box.clientHeight > 160)
           }}
         >
-          <div className="mx-auto max-w-3xl space-y-3.5">
+          <div className="mx-auto max-w-3xl space-y-4">
             {visibleMessages.map((message, index) => {
               const previous = visibleMessages[index - 1]
               const newDay = !previous || !isSameDay(previous.createdAt, message.createdAt)
               return (
                 <Fragment key={message.id}>
                   {newDay ? (
-                    <p className="wa-in mx-auto w-fit rounded-lg px-3 py-1 text-[11px] font-semibold text-black/50 shadow-sm">
+                    <p className="wa-in mx-auto w-fit rounded-lg border border-line px-3 py-1 text-[11px] font-semibold text-text-muted shadow-sm">
                       {formatDay(message.createdAt)}
                     </p>
                   ) : null}
                   <MessageBubble
                     message={message}
-                    first={newDay || previous.role !== message.role || Boolean(previous.whisper) !== Boolean(message.whisper)}
+                    first={
+                      newDay ||
+                      previous.role !== message.role ||
+                      Boolean(previous.whisper) !== Boolean(message.whisper)
+                    }
                     visit={conversation.visit}
                     onReply={() =>
                       setReplyTo({
@@ -295,14 +340,73 @@ export function ChatPane({
                 </Fragment>
               )
             })}
-            {activity ? (
-              <p className="wa-in ml-auto w-fit rounded-xl px-3 py-1.5 text-xs text-black/55 shadow-sm" aria-live="polite">
-                REM Assist · {currentStep?.label ?? 'Writing a reply'} ·{' '}
-                <span className="font-semibold text-teal">{elapsed}s</span>
-              </p>
-            ) : null}
+            <AnimatePresence initial={false}>
+              {activity ? (() => {
+                const total = activity.steps.length
+                const doneCount = activity.steps.filter((s) => s.status === 'done').length
+                const allDone = total > 0 && doneCount === total
+                const label = allDone
+                  ? activity.steps[total - 1]?.label ?? 'Finishing reply'
+                  : currentStep?.label ?? 'Writing a reply'
+                const stepNum = Math.min(total, doneCount + (allDone ? 0 : 1))
+                const progress = total === 0 ? 0 : allDone ? 1 : (doneCount + 0.35) / total
+                return (
+                  <motion.div
+                    key={activity.conversationId + activity.startedAt}
+                    initial={{ opacity: 0, y: 10, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                    transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                    className="wa-in ml-auto w-fit max-w-xs overflow-hidden rounded-2xl border border-line shadow-sm"
+                    aria-live="polite"
+                  >
+                    <div className="flex items-center gap-2.5 px-3.5 py-2.5">
+                      <motion.span
+                        className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${
+                          allDone ? 'bg-action text-white' : 'bg-action/15 text-action-dark'
+                        }`}
+                        animate={allDone ? { rotate: 0, scale: [1, 1.15, 1] } : { rotate: [0, 12, -10, 0] }}
+                        transition={allDone ? { duration: 0.3 } : { duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+                      >
+                        {allDone ? <Check size={13} strokeWidth={2.5} /> : <Sparkles size={13} />}
+                      </motion.span>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold text-text-muted tabular-nums">
+                          REM Assist · {stepNum}/{total}
+                        </p>
+                        <div className="relative h-5 overflow-hidden text-xs font-semibold">
+                          <AnimatePresence mode="wait" initial={false}>
+                            <motion.span
+                              key={allDone ? 'done' : currentStep?.id ?? 'idle'}
+                              initial={{ opacity: 0, y: 9 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, y: -9 }}
+                              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                              className={allDone ? 'text-ink' : 'rem-shimmer'}
+                            >
+                              {label}
+                            </motion.span>
+                          </AnimatePresence>
+                        </div>
+                      </div>
+                      <span className="ml-2 text-[11px] font-semibold text-action-dark tabular-nums">
+                        {elapsed}s
+                      </span>
+                    </div>
+                    <div className="h-0.5 bg-surface-subtle">
+                      <motion.div
+                        className="h-full w-full origin-left bg-action"
+                        initial={{ scaleX: 0.08 }}
+                        animate={{ scaleX: progress }}
+                        transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+                      />
+                    </div>
+                  </motion.div>
+                )
+              })() : null}
+            </AnimatePresence>
             {conversation.customerTyping ? (
-              <div className="wa-in flex w-fit gap-1 rounded-xl px-3 py-3 text-black/50 shadow-sm">
+              <div className="wa-in flex w-fit gap-1 rounded-xl px-3 py-3 text-text-muted shadow-sm">
                 <span className="wa-dot" />
                 <span className="wa-dot" />
                 <span className="wa-dot" />
@@ -310,77 +414,84 @@ export function ChatPane({
             ) : null}
           </div>
         </div>
-        {away ? (
-          <button
-            type="button"
-            onClick={() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' })}
-            className="absolute bottom-3 right-4 grid h-9 w-9 place-items-center rounded-full bg-white shadow-md"
-            aria-label="Scroll to latest message"
-          >
-            <ChevronDown size={18} />
-          </button>
-        ) : null}
+        <AnimatePresence>
+          {away ? (
+            <motion.button
+              key="admin-jump"
+              type="button"
+              initial={{ opacity: 0, scale: 0.85, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.85, y: 8 }}
+              transition={{ duration: 0.18 }}
+              onClick={() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' })}
+              className="absolute bottom-4 right-4 grid h-11 w-11 place-items-center rounded-full border border-line bg-surface text-ink shadow-md"
+              aria-label="Scroll to latest message"
+            >
+              <ChevronDown size={18} />
+            </motion.button>
+          ) : null}
+        </AnimatePresence>
       </div>
 
       {visitor?.draft ? (
-        <p className="border-t border-black/5 bg-white px-4 py-1.5 text-xs text-black/55" aria-live="polite">
-          <span className="font-semibold text-teal">Live preview, not sent yet:</span> {visitor.draft}
+        <p className="border-t border-line bg-surface px-4 py-2 text-xs text-text-muted" aria-live="polite">
+          <span className="font-semibold text-action-dark">Live preview, not sent yet:</span> {visitor.draft}
         </p>
       ) : null}
 
       {locked ? (
-        <div className="flex items-center justify-center gap-3 border-t border-black/5 bg-white p-3">
-          <p className="text-sm text-black/55">Bot is replying to this customer.</p>
+        <div className="flex flex-wrap items-center justify-center gap-3 border-t border-line bg-surface p-3">
+          <p className="text-sm text-text-muted">Bot is replying to this customer.</p>
           <button
             type="button"
             onClick={() => takeOver(conversation.id)}
-            className="inline-flex items-center gap-2 rounded-full bg-coral px-4 py-2 text-sm font-semibold text-white"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-urgent px-5 text-sm font-semibold text-white hover:bg-urgent-dark"
           >
-            <Hand size={14} /> Take over
+            <Hand size={16} /> Take over
           </button>
         </div>
       ) : (
         <form
-          className="relative border-t border-black/5 bg-white p-3"
+          className="relative border-t border-line bg-surface p-3"
           onSubmit={(event) => {
             event.preventDefault()
             void send()
           }}
         >
           {popover === 'replies' ? (
-            <div className="absolute bottom-full left-3 right-3 z-10 mb-2 max-h-72 max-w-md overflow-auto rounded-2xl border border-black/10 bg-white p-2 shadow-lg">
+            <div className="absolute bottom-full left-3 right-3 z-10 mb-2 max-h-72 max-w-md overflow-auto rounded-2xl border border-line bg-surface p-2 shadow-lg">
               {conversation.suggestedReplies.length > 0 ? (
                 <>
-                  <p className="px-2 py-1 text-[11px] font-semibold uppercase text-black/40">Suggested</p>
+                  <p className="px-2 py-1 text-[11px] font-semibold uppercase text-text-muted">Suggested</p>
                   {conversation.suggestedReplies.map((reply) => (
                     <button
                       key={reply}
                       type="button"
                       onClick={() => pickReply(reply)}
-                      className="block w-full rounded-xl px-2 py-2 text-left text-sm hover:bg-sand"
+                      className="block min-h-[44px] w-full rounded-xl px-3 py-2 text-left text-sm text-ink hover:bg-surface-muted"
                     >
                       {reply}
                     </button>
                   ))}
                 </>
               ) : null}
-              <p className="px-2 py-1 text-[11px] font-semibold uppercase text-black/40">Saved replies</p>
+              <p className="px-2 py-1 text-[11px] font-semibold uppercase text-text-muted">Saved replies</p>
               {cannedReplies.map((reply) => (
                 <button
                   key={reply.id}
                   type="button"
                   onClick={() => pickReply(reply.text)}
-                  className="block w-full rounded-xl px-2 py-2 text-left hover:bg-sand"
+                  className="block min-h-[44px] w-full rounded-xl px-3 py-2 text-left hover:bg-surface-muted"
                 >
-                  <span className="block text-sm font-semibold">{reply.title}</span>
-                  <span className="block truncate text-xs text-black/50">{reply.text}</span>
+                  <span className="block text-sm font-semibold text-ink">{reply.title}</span>
+                  <span className="block truncate text-xs text-text-muted">{reply.text}</span>
                 </button>
               ))}
             </div>
           ) : null}
           {popover === 'property' ? (
-            <div className="absolute bottom-full left-3 right-3 z-10 mb-2 max-h-72 max-w-md overflow-auto rounded-2xl border border-black/10 bg-white p-2 shadow-lg">
-              <p className="px-2 py-1 text-[11px] font-semibold uppercase text-black/40">
+            <div className="absolute bottom-full left-3 right-3 z-10 mb-2 max-h-72 max-w-md overflow-auto rounded-2xl border border-line bg-surface p-2 shadow-lg">
+              <p className="px-2 py-1 text-[11px] font-semibold uppercase text-text-muted">
                 Best matches for this customer (sample listings)
               </p>
               {matches.map(({ property, score }) => (
@@ -391,26 +502,33 @@ export function ChatPane({
                     sendAgentMessage(conversation.id, 'This property may suit you:', { properties: [property.id] })
                     setPopover(null)
                   }}
-                  className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-sand"
+                  className="flex min-h-[56px] w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-surface-muted"
                 >
-                  <span className="text-2xl" aria-hidden="true">{property.art}</span>
+                  <img
+                    src={property.image}
+                    alt={property.imageAlt}
+                    className="h-11 w-14 shrink-0 rounded-lg object-cover"
+                  />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{property.title}</span>
-                    <span className="block truncate text-xs text-black/50">
-                      {property.area}, {property.city} · {formatPrice(property.price)}
+                    <span className="block truncate text-sm font-semibold text-ink">{property.title}</span>
+                    <span className="block truncate text-xs text-text-muted tabular-nums">
+                      {property.area} · {formatPrice(property.price)}
                     </span>
                   </span>
-                  <span className="rounded-full bg-teal/15 px-2 py-0.5 text-xs font-semibold text-teal-dark">{score}%</span>
+                  <span className="rounded-full bg-action/15 px-2.5 py-1 text-xs font-semibold text-action-dark tabular-nums">
+                    {score}%
+                  </span>
                 </button>
               ))}
             </div>
           ) : null}
           {popover === 'emoji' ? (
-            <div className="absolute bottom-full left-3 z-10 mb-2 flex gap-1 rounded-2xl border border-black/10 bg-white p-2 text-lg shadow-lg">
+            <div className="absolute bottom-full left-3 z-10 mb-2 flex flex-wrap gap-1 rounded-2xl border border-line bg-surface p-2 text-lg shadow-lg">
               {CHAT_EMOJIS.map((emoji) => (
                 <button
                   key={emoji}
                   type="button"
+                  className="grid h-11 w-11 place-items-center rounded-xl hover:bg-surface-muted"
                   onClick={() => {
                     onDraft(`${draft}${emoji}`)
                     setPopover(null)
@@ -423,9 +541,14 @@ export function ChatPane({
           ) : null}
 
           {replyTo ? (
-            <div className="mb-2 flex items-center justify-between gap-2 rounded-xl bg-sand px-3 py-2 text-xs">
+            <div className="mb-2 flex items-center justify-between gap-2 rounded-xl bg-surface-muted px-3 py-2 text-xs text-ink">
               <span className="truncate">Replying to: {replyTo.text}</span>
-              <button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply">
+              <button
+                type="button"
+                onClick={() => setReplyTo(null)}
+                aria-label="Cancel reply"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-surface-subtle"
+              >
                 <X size={14} />
               </button>
             </div>
@@ -433,12 +556,16 @@ export function ChatPane({
           {pendingFiles.length > 0 ? (
             <div className="mb-2 flex flex-wrap gap-2">
               {pendingFiles.map((file) => (
-                <span key={`${file.name}-${file.size}`} className="flex items-center gap-1 rounded-full bg-sand px-3 py-1 text-xs">
+                <span
+                  key={`${file.name}-${file.size}`}
+                  className="flex items-center gap-1 rounded-full bg-surface-muted px-3 py-1.5 text-xs text-ink"
+                >
                   {file.name} ({formatBytes(file.size)})
                   <button
                     type="button"
                     onClick={() => setPendingFiles((current) => current.filter((item) => item !== file))}
                     aria-label={`Remove ${file.name}`}
+                    className="grid h-6 w-6 place-items-center rounded-full hover:bg-surface-subtle"
                   >
                     <X size={12} />
                   </button>
@@ -446,19 +573,24 @@ export function ChatPane({
               ))}
             </div>
           ) : null}
-          {fileError ? <p className="mb-2 text-xs text-coral">{fileError}</p> : null}
-          {recorder.failed ? <p className="mb-2 text-xs text-coral">Microphone is not available.</p> : null}
+          {fileError ? <p className="mb-2 text-xs text-urgent">{fileError}</p> : null}
+          {recorder.failed ? <p className="mb-2 text-xs text-urgent">Microphone is not available.</p> : null}
           {recorder.recording ? (
             <div className="flex items-center gap-3">
-              <button type="button" onClick={() => recorder.stop(false)} className={toolButton} aria-label="Delete recording">
+              <button
+                type="button"
+                onClick={() => recorder.stop(false)}
+                className={toolButton}
+                aria-label="Delete recording"
+              >
                 <Trash2 size={18} />
               </button>
-              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#d92d20]" />
-              <span className="flex-1 text-sm font-semibold">Recording {recorder.clock}</span>
+              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#dc2626]" />
+              <span className="flex-1 text-sm font-semibold tabular-nums">Recording {recorder.clock}</span>
               <button
                 type="button"
                 onClick={() => recorder.stop(true)}
-                className="grid h-10 w-10 place-items-center rounded-full bg-teal text-white"
+                className="grid h-11 w-11 place-items-center rounded-full bg-action text-white"
                 aria-label="Send voice message"
               >
                 <Send size={16} />
@@ -523,7 +655,7 @@ export function ChatPane({
                 setWhisper((value) => !value)
                 setAgentTyping(conversation.id, false)
               }}
-              className={whisper ? `${toolButton} wa-note !text-ink` : toolButton}
+              className={whisper ? `${toolButton} wa-note` : toolButton}
               aria-label="Private note to team"
               aria-pressed={whisper}
               title="Private note (customer cannot see it)"
@@ -531,12 +663,13 @@ export function ChatPane({
               <Lock size={18} />
             </button>
             <textarea
+              ref={textareaRef}
               value={draft}
               onChange={(event) => onDraft(event.target.value)}
               placeholder={whisper ? 'Private note, only your team sees this' : 'Type a message'}
               rows={1}
-              className={`min-h-10 min-w-0 flex-1 resize-none rounded-3xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-teal/40 ${
-                whisper ? 'wa-note' : 'bg-sand'
+              className={`max-h-32 min-h-[44px] min-w-0 flex-1 resize-none rounded-3xl border border-line px-4 py-2.5 text-sm outline-none placeholder:text-text-muted focus:border-action ${
+                whisper ? 'wa-note' : 'bg-surface-muted text-ink'
               }`}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.shiftKey && prefs.enterToSend) {
@@ -549,7 +682,7 @@ export function ChatPane({
               <button
                 type="submit"
                 aria-label="Send"
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal text-white"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-action text-white hover:bg-action-dark"
               >
                 <Send size={16} />
               </button>
@@ -559,7 +692,7 @@ export function ChatPane({
                 onClick={() => void recorder.start()}
                 aria-label="Record voice message"
                 title="Record voice message"
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal text-white"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-action text-white hover:bg-action-dark"
               >
                 <Mic size={18} />
               </button>

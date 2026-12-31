@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useNow } from '../hooks/useNow'
 import { useSupportState } from '../hooks/useSupport'
 import { flagWaitingConversations, needsAttentionNow } from '../mock/store'
-import { ChatPane } from './ChatPane'
+import { ChatPane, type ChatPaneHandle } from './ChatPane'
 import { ConversationList } from './ConversationList'
 import { LeadPanel } from './LeadPanel'
 
@@ -11,16 +11,33 @@ export function InboxPage() {
   const state = useSupportState()
   const now = useNow()
   const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<'all' | 'attention' | 'bot' | 'human'>('all')
   const [params, setParams] = useSearchParams()
+  const initialFilter = params.get('filter')
+  const [filter, setFilter] = useState<'all' | 'attention' | 'bot' | 'human'>(
+    initialFilter === 'attention' || initialFilter === 'bot' || initialFilter === 'human'
+      ? initialFilter
+      : 'all',
+  )
   const [firstId] = useState(state.conversations[0]?.id ?? null)
   const activeId = params.get('chat') ?? firstId
-  const [showLead, setShowLead] = useState(params.has('details'))
+  // Open Lead Panel by default on wide desktop screens so Next Best Action & Brief are visible immediately.
+  const [showLead, setShowLead] = useState(
+    () => params.has('details') || (typeof window !== 'undefined' && window.innerWidth >= 1280),
+  )
   const [mobilePane, setMobilePane] = useState<'list' | 'chat'>(params.has('chat') ? 'chat' : 'list')
+  const composerRef = useRef<ChatPaneHandle | null>(null)
 
   useEffect(() => {
     flagWaitingConversations(now)
   }, [now])
+
+  const counts = useMemo(() => {
+    const all = state.conversations.length
+    const attention = state.conversations.filter((c) => needsAttentionNow(c, now)).length
+    const bot = state.conversations.filter((c) => c.handler === 'bot').length
+    const human = state.conversations.filter((c) => c.handler === 'human').length
+    return { all, attention, bot, human }
+  }, [state.conversations, now])
 
   const conversations = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -36,6 +53,7 @@ export function InboxPage() {
           conversation.lastMessage,
           conversation.visitorEmail,
           conversation.pageContext.section,
+          conversation.tags.join(' '),
         ]
           .join(' ')
           .toLowerCase()
@@ -57,10 +75,11 @@ export function InboxPage() {
 
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden">
-      <div className={`${mobilePane === 'chat' ? 'hidden md:flex' : 'flex'} h-[calc(100vh-57px)] md:h-screen`}>
+      <div className={`${mobilePane === 'chat' ? 'hidden md:flex' : 'flex'} h-[calc(100vh-61px)] md:h-screen`}>
         <ConversationList
           conversations={conversations}
           messages={state.messages}
+          counts={counts}
           activeId={active?.id ?? null}
           query={query}
           filter={filter}
@@ -82,27 +101,31 @@ export function InboxPage() {
             activity={activity}
             cannedReplies={state.cannedReplies}
             detailsOpen={showLead}
+            composerRef={composerRef}
             onBack={() => setMobilePane('list')}
             onToggleLead={() => setShowLead((value) => !value)}
           />
         ) : (
-          <div className="grid flex-1 place-items-center text-sm text-black/50">Select a conversation</div>
+          <div className="grid flex-1 place-items-center text-sm text-text-muted">Select a conversation</div>
         )}
       </div>
 
       {active && showLead ? (
         <div
-          className="fixed inset-0 z-20 bg-[#000]/40 xl:static xl:w-[300px] xl:shrink-0 xl:bg-transparent"
+          className="fixed inset-0 z-20 bg-black/50 xl:static xl:w-[340px] xl:shrink-0 xl:bg-transparent"
           onClick={() => setShowLead(false)}
         >
           <div
-            className="ml-auto h-full w-[min(100%,320px)] bg-white"
+            className="ml-auto h-full w-[min(100%,340px)] bg-surface"
             onClick={(event) => event.stopPropagation()}
           >
             <LeadPanel
               key={active.id}
               conversation={active}
+              messages={messages}
               teammates={state.teammates}
+              agentName={state.agentName}
+              onUseReply={(text) => composerRef.current?.setReply(text)}
               onClose={() => setShowLead(false)}
             />
           </div>

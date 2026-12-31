@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Download, RotateCcw } from 'lucide-react'
+import { Download, RotateCcw, X } from 'lucide-react'
 import { useSupportState } from '../hooks/useSupport'
 import { toInputValue } from '../lib/followUp'
 import { stageLabel } from '../lib/format'
@@ -7,11 +7,11 @@ import { updatePrefs, usePrefs } from '../mock/prefs'
 import { addTeammate, removeTeammate, resetDemo, setAgentName, updateConfig } from '../mock/store'
 import type { Conversation } from '../types'
 
-const inputClass = 'rounded-xl bg-sand px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-teal/40'
+const inputClass =
+  'min-h-[44px] rounded-xl border border-line bg-surface-muted px-3 py-2 text-sm text-ink outline-none focus:border-action'
 
 function exportCsv(conversations: Conversation[]) {
   const cell = (value: string) => {
-    // Stop spreadsheet apps from running visitor input as a formula.
     const safe = /^[=+\-@]/.test(value) ? `'${value}` : value
     return `"${safe.replaceAll('"', '""')}"`
   }
@@ -45,6 +45,7 @@ export function SettingsPage() {
   const prefs = usePrefs()
   const [name, setName] = useState(agentName)
   const [teammate, setTeammate] = useState('')
+  const [confirmReset, setConfirmReset] = useState(false)
 
   async function toggleDesktop(on: boolean) {
     if (!on || typeof Notification === 'undefined') return updatePrefs({ desktop: false })
@@ -72,7 +73,7 @@ export function SettingsPage() {
             checked={config.availability === 'away'}
             onChange={(on) => updateConfig({ availability: on ? 'away' : 'online' })}
           />
-          <label className="block text-sm font-medium">
+          <label className="block text-sm font-medium text-ink">
             Away message
             <textarea
               value={config.awayMessage}
@@ -123,10 +124,10 @@ export function SettingsPage() {
                 key={item}
                 type="button"
                 onClick={() => removeTeammate(item)}
-                className="rounded-full bg-teal/10 px-3 py-1 text-sm text-teal-dark"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-action/10 px-4 text-sm text-action-dark hover:bg-action/20"
                 aria-label={`Remove ${item}`}
               >
-                {item} ×
+                {item} <X size={14} />
               </button>
             ))}
           </div>
@@ -152,21 +153,41 @@ export function SettingsPage() {
             <button
               type="button"
               onClick={() => exportCsv(conversations)}
-              className="inline-flex items-center gap-2 rounded-full bg-teal px-4 py-2 text-sm font-semibold text-white"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-action px-5 text-sm font-semibold text-white hover:bg-action-dark"
             >
               <Download size={14} /> Export leads (CSV)
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (!window.confirm('Delete all chats and restore the demo data?')) return
-                resetDemo()
-                setName('Sara Qureshi')
-              }}
-              className="inline-flex items-center gap-2 rounded-full border border-black/10 px-4 py-2 text-sm font-semibold"
-            >
-              <RotateCcw size={14} /> Reset demo data
-            </button>
+            {confirmReset ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-urgent">Reset all demo chats?</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetDemo()
+                    setName('Sara Qureshi')
+                    setConfirmReset(false)
+                  }}
+                  className="min-h-[44px] rounded-full bg-urgent px-4 text-xs font-semibold text-white"
+                >
+                  Yes, reset
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="min-h-[44px] rounded-full border border-line px-4 text-xs font-semibold text-ink"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmReset(true)}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-line px-5 text-sm font-semibold text-ink hover:bg-surface-muted"
+              >
+                <RotateCcw size={14} /> Reset demo data
+              </button>
+            )}
           </div>
         </Card>
       </div>
@@ -176,8 +197,8 @@ export function SettingsPage() {
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="space-y-4 rounded-3xl bg-white p-5 shadow-sm">
-      <h2 className="font-semibold">{title}</h2>
+    <section className="space-y-4 rounded-3xl border border-line bg-surface p-5 shadow-sm">
+      <h2 className="font-semibold text-ink">{title}</h2>
       {children}
     </section>
   )
@@ -187,8 +208,8 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <p className="text-sm font-medium">{label}</p>
-        {hint ? <p className="text-xs text-black/50">{hint}</p> : null}
+        <p className="text-sm font-medium text-ink">{label}</p>
+        {hint ? <p className="text-xs text-text-muted">{hint}</p> : null}
       </div>
       {children}
     </div>
@@ -214,9 +235,19 @@ function Toggle({
         aria-checked={checked}
         aria-label={label}
         onClick={() => onChange(!checked)}
-        className={`h-6 w-11 rounded-full p-0.5 transition ${checked ? 'bg-teal' : 'bg-black/20'}`}
+        className="inline-flex min-h-[44px] min-w-[52px] items-center justify-center rounded-full"
       >
-        <span className={`block h-5 w-5 rounded-full bg-[#fff] transition ${checked ? 'translate-x-5' : ''}`} />
+        <span
+          className={`flex h-6 w-11 items-center rounded-full p-0.5 transition ${
+            checked ? 'bg-action' : 'bg-surface-subtle border border-line'
+          }`}
+        >
+          <span
+            className={`block h-5 w-5 rounded-full bg-white shadow-sm transition ${
+              checked ? 'translate-x-5' : ''
+            }`}
+          />
+        </span>
       </button>
     </Row>
   )

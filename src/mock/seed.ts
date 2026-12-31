@@ -15,7 +15,7 @@ export const defaultConfig: WidgetConfig = {
   companyName: 'REM',
   productName: 'REM Assist',
   greeting: 'Hi there. I can help you find a home, check prices, or book a site visit. Which area are you interested in?',
-  primaryColor: '#3e7dbf',
+  primaryColor: '#2f6ba8',
   accentColor: '#98060b',
   logoText: 'R',
   position: 'right',

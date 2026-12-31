@@ -1,3 +1,9 @@
+import marinaImg from '../assets/images/prop_marina_apt_1798701301701.jpg'
+import jvcAptImg from '../assets/images/prop_jvc_apt_1798701301217.jpg'
+import jvcTownhouseImg from '../assets/images/prop_jvc_townhouse_1798701301546.jpg'
+import downtownImg from '../assets/images/prop_downtown_apt_1798701301487.jpg'
+import ranchesImg from '../assets/images/prop_ranches_villa_1798701302212.jpg'
+import businessBayImg from '../assets/images/prop_business_bay_studio_1798701301310.jpg'
 import type { IntentPlan } from '../mock/intents'
 import type { WidgetLang } from '../types'
 
@@ -10,7 +16,8 @@ export interface Property {
   price: number
   beds: number
   size: string
-  art: string
+  image: string
+  imageAlt: string
 }
 
 export interface PropertyMatch {
@@ -18,14 +25,80 @@ export interface PropertyMatch {
   score: number
 }
 
-// Sample listings for the demo. A real build would load these from REM's API.
+// Sample listings and generated architectural sample photos for this frontend demo.
 export const PROPERTIES: Property[] = [
-  { id: 'p1', title: 'Marina View Apartment', area: 'Dubai Marina', city: 'Dubai', type: 'apartment', price: 2_100_000, beds: 2, size: '1,250 sq ft', art: '🌊' },
-  { id: 'p2', title: 'Garden Court Apartment', area: 'Jumeirah Village Circle', city: 'Dubai', type: 'apartment', price: 950_000, beds: 1, size: '780 sq ft', art: '🏢' },
-  { id: 'p3', title: 'Family Townhouse', area: 'Jumeirah Village Circle', city: 'Dubai', type: 'townhouse', price: 2_600_000, beds: 3, size: '2,400 sq ft', art: '🏠' },
-  { id: 'p4', title: 'Skyline Residence', area: 'Downtown Dubai', city: 'Dubai', type: 'apartment', price: 3_800_000, beds: 3, size: '1,900 sq ft', art: '🌆' },
-  { id: 'p5', title: 'Ranch Villa', area: 'Arabian Ranches', city: 'Dubai', type: 'villa', price: 5_400_000, beds: 4, size: '3,600 sq ft', art: '🏡' },
-  { id: 'p6', title: 'Canal Studio', area: 'Business Bay', city: 'Dubai', type: 'apartment', price: 820_000, beds: 0, size: '450 sq ft', art: '🏙️' },
+  {
+    id: 'p1',
+    title: 'Marina View Apartment',
+    area: 'Dubai Marina',
+    city: 'Dubai',
+    type: 'apartment',
+    price: 2_100_000,
+    beds: 2,
+    size: '1,250 sq ft',
+    image: marinaImg,
+    imageAlt: 'Bright modern living room overlooking Dubai Marina yachts and skyline',
+  },
+  {
+    id: 'p2',
+    title: 'Garden Court Apartment',
+    area: 'Jumeirah Village Circle',
+    city: 'Dubai',
+    type: 'apartment',
+    price: 950_000,
+    beds: 1,
+    size: '780 sq ft',
+    image: jvcAptImg,
+    imageAlt: 'Contemporary 1-bedroom apartment opening onto a sunlit garden balcony',
+  },
+  {
+    id: 'p3',
+    title: 'Family Townhouse',
+    area: 'Jumeirah Village Circle',
+    city: 'Dubai',
+    type: 'townhouse',
+    price: 2_600_000,
+    beds: 3,
+    size: '2,400 sq ft',
+    image: jvcTownhouseImg,
+    imageAlt: 'Modern white and wood Dubai townhouse with shaded terrace and garden',
+  },
+  {
+    id: 'p4',
+    title: 'Skyline Residence',
+    area: 'Downtown Dubai',
+    city: 'Dubai',
+    type: 'apartment',
+    price: 3_800_000,
+    beds: 3,
+    size: '1,900 sq ft',
+    image: downtownImg,
+    imageAlt: 'High-rise living room with panoramic Downtown Dubai sunset views',
+  },
+  {
+    id: 'p5',
+    title: 'Ranch Villa',
+    area: 'Arabian Ranches',
+    city: 'Dubai',
+    type: 'villa',
+    price: 5_400_000,
+    beds: 4,
+    size: '3,600 sq ft',
+    image: ranchesImg,
+    imageAlt: 'Spacious Dubai villa with private swimming pool and palm-lined patio',
+  },
+  {
+    id: 'p6',
+    title: 'Canal Studio',
+    area: 'Business Bay',
+    city: 'Dubai',
+    type: 'apartment',
+    price: 820_000,
+    beds: 0,
+    size: '450 sq ft',
+    image: businessBayImg,
+    imageAlt: 'Sleek studio apartment overlooking the Business Bay canal',
+  },
 ]
 
 // The website sends this event to open the chat with a question ready to send.
@@ -92,7 +165,6 @@ export function matchFromText(text: string): PropertyMatch[] | null {
       text,
     )
   if (!looksLikeSearch) return null
-  // Without a single preference every home would look like a perfect match.
   if (Object.values(readPreferences(text)).every((value) => value == null)) return null
   const ranked = rankProperties(text)
   const good = ranked.filter((item) => item.score >= 55)

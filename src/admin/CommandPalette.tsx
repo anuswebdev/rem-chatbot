@@ -47,11 +47,11 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-[#000]/40 p-4 pt-24" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-24" onClick={onClose}>
       <div
         role="dialog"
         aria-label="Quick search"
-        className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl"
+        className="w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <input
@@ -72,7 +72,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           }}
           placeholder="Search chats, pages and actions"
           aria-label="Search chats, pages and actions"
-          className="w-full border-b border-black/10 bg-transparent px-4 py-3 text-sm outline-none"
+          className="min-h-[48px] w-full border-b border-line bg-transparent px-4 py-3 text-sm text-ink outline-none placeholder:text-text-muted"
         />
         <ul className="max-h-80 overflow-auto p-2">
           {items.map((item, position) => (
@@ -81,16 +81,16 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                 type="button"
                 onClick={() => choose(position)}
                 onMouseEnter={() => setIndex(position)}
-                className={`flex w-full justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm ${
-                  position === index ? 'bg-teal/15' : ''
+                className={`flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm ${
+                  position === index ? 'bg-action/15 text-ink' : 'text-ink'
                 }`}
               >
                 <span className="font-medium">{item.label}</span>
-                <span className="truncate text-xs text-black/45">{item.hint}</span>
+                <span className="truncate text-xs text-text-muted">{item.hint}</span>
               </button>
             </li>
           ))}
-          {items.length === 0 ? <li className="px-3 py-2 text-sm text-black/50">No results.</li> : null}
+          {items.length === 0 ? <li className="px-3 py-2 text-sm text-text-muted">No results.</li> : null}
         </ul>
       </div>
     </div>

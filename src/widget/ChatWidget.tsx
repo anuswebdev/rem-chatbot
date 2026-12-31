@@ -1,4 +1,20 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, MotionConfig, motion } from 'motion/react'
+import {
+  Check,
+  ChevronDown,
+  CornerUpLeft,
+  FileText,
+  Mic,
+  Moon,
+  Paperclip,
+  Send,
+  Smile,
+  Sparkles,
+  Star,
+  Sun,
+  X,
+} from 'lucide-react'
 import { Ticks } from '../components/Ticks'
 import { useAttachmentUrl } from '../hooks/useAttachmentUrl'
 import { useNow } from '../hooks/useNow'
@@ -12,6 +28,7 @@ import { isOfficeOpen } from '../lib/hours'
 import { readLang, saveLang, t, URDU_GREETING } from '../lib/i18n'
 import { readPageContext } from '../lib/pageContext'
 import { ASK_EVENT, findProperty, formatPrice } from '../lib/properties'
+import { updatePrefs, usePrefs } from '../mock/prefs'
 import { onInvite, publishPresence, removePresence, TAB_ID } from '../mock/presence'
 import {
   addReaction,
@@ -35,6 +52,7 @@ const VISIT_SLOTS = ['Tomorrow 11:00', 'Tomorrow 16:00', 'Saturday 12:00']
 
 export function ChatWidget() {
   const state = useSupportState()
+  const prefs = usePrefs()
   const now = useNow()
   const [open, setOpen] = useState(false)
   const [lang, setLang] = useState<WidgetLang>(readLang)
@@ -44,7 +62,7 @@ export function ChatWidget() {
   const [phone, setPhone] = useState('')
   const [draft, setDraft] = useState('')
   const [conversationId, setConversationId] = useState(getVisitorSession()?.conversationId ?? '')
-  const [showRating, setShowRating] = useState(false)
+  const [ratingDismissedFor, setRatingDismissedFor] = useState<string | null>(null)
   const [rating, setRating] = useState(0)
   const [comment, setComment] = useState('')
   const [pendingFiles, setPendingFiles] = useState<File[]>([])
@@ -53,31 +71,41 @@ export function ChatWidget() {
   const [showEmoji, setShowEmoji] = useState(false)
   const [proactive, setProactive] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const [scrolledUp, setScrolledUp] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
+  const stickToBottom = useRef(true)
   const fileInput = useRef<HTMLInputElement>(null)
   const typingTimer = useRef<number | null>(null)
-  const since = useRef(Date.now())
+  const since = useRef(0)
 
   const conversation = state.conversations.find((item) => item.id === conversationId)
-  const messages = (conversationId ? (state.messages[conversationId] ?? []) : []).filter(
-    (message) => !message.whisper,
+  const activeConversationId = conversation ? conversationId : ''
+  const rawMessages = activeConversationId ? state.messages[activeConversationId] : undefined
+  const messages = useMemo(
+    () => (rawMessages ?? []).filter((message) => !message.whisper),
+    [rawMessages],
   )
-  const activity = conversationId ? state.botActivity[conversationId] : null
+  const lastMessage = messages[messages.length - 1]
+  const lastTextLength = lastMessage?.text.length ?? 0
+  const lastMessageId = lastMessage?.id ?? ''
+  const activity = activeConversationId ? state.botActivity[activeConversationId] : null
   const unread = conversation?.unreadCustomer ?? 0
   const officeOpen = isOfficeOpen(state.config)
+  const showRating =
+    Boolean(conversation?.resolved && conversation.rating == null && ratingDismissedFor !== conversation.id)
   const showCapture =
-    Boolean(conversationId) &&
+    Boolean(activeConversationId) &&
     conversation != null &&
     !conversation.leadCaptured &&
     !conversation.captureDismissed
 
   useEffect(() => {
-    if (conversationId && !conversation) setConversationId('')
-  }, [conversationId, conversation])
+    if (since.current === 0) since.current = Date.now()
+  }, [])
 
   useEffect(() => {
-    if (open && conversationId) markCustomerRead(conversationId)
-  }, [open, conversationId, messages.length, unread])
+    if (open && activeConversationId) markCustomerRead(activeConversationId)
+  }, [open, activeConversationId, messages.length, unread])
 
   const visitorName = conversation?.visitorName
   const shareDraft = state.config.typingPreview
@@ -85,10 +113,10 @@ export function ChatWidget() {
     const publish = () =>
       publishPresence({
         id: TAB_ID,
-        conversationId: conversationId || null,
+        conversationId: activeConversationId || null,
         name: visitorName ?? 'Anonymous visitor',
         section: readPageContext().section,
-        since: since.current,
+        since: since.current || Date.now(),
         seenAt: Date.now(),
         widgetOpen: open,
         draft: shareDraft ? draft : '',
@@ -103,7 +131,7 @@ export function ChatWidget() {
       window.removeEventListener('pagehide', leave)
       window.removeEventListener('hashchange', publish)
     }
-  }, [conversationId, visitorName, open, draft, shareDraft])
+  }, [activeConversationId, visitorName, open, draft, shareDraft])
 
   useEffect(() => () => removePresence(TAB_ID), [])
 
@@ -119,20 +147,48 @@ export function ChatWidget() {
   )
 
   const recorder = useRecorder((file) => {
-    void saveAttachment(file).then((meta) => sendCustomerMessage(conversationId, '', { attachments: [meta] }))
+    if (!activeConversationId) return
+    void saveAttachment(file).then((meta) => sendCustomerMessage(activeConversationId, '', { attachments: [meta] }))
   })
 
+  const activityStep = activity?.currentStepIndex ?? -1
+  const hasActivity = Boolean(activity)
   useEffect(() => {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' })
-  }, [messages, activity, conversation?.agentTyping, conversation?.handler, showCapture])
+    const el = scroller.current
+    if (!el || !stickToBottom.current) return
+    el.scrollTo({ top: el.scrollHeight, behavior: lastMessage?.streaming ? 'auto' : 'smooth' })
+  }, [
+    messages.length,
+    lastMessageId,
+    lastTextLength,
+    lastMessage?.streaming,
+    hasActivity,
+    activityStep,
+    conversation?.agentTyping,
+    conversation?.handler,
+    showCapture,
+    open,
+    activeConversationId,
+  ])
+
+  function jumpToBottom(behavior: ScrollBehavior = 'smooth') {
+    stickToBottom.current = true
+    setScrolledUp(false)
+    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior })
+  }
+
+  function handleScroll() {
+    const el = scroller.current
+    if (!el) return
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight
+    const nearBottom = distance < 80
+    stickToBottom.current = nearBottom
+    setScrolledUp(!nearBottom)
+  }
 
   useEffect(() => {
-    setShowRating(Boolean(conversation?.resolved && conversation.rating == null))
-  }, [conversation?.resolved, conversation?.rating])
-
-  useEffect(() => {
-    if (!conversationId) return
-    const sync = () => updatePageContext(conversationId, readPageContext())
+    if (!activeConversationId) return
+    const sync = () => updatePageContext(activeConversationId, readPageContext())
     sync()
     const timer = window.setInterval(sync, 5000)
     window.addEventListener('hashchange', sync)
@@ -140,7 +196,7 @@ export function ChatWidget() {
       window.clearInterval(timer)
       window.removeEventListener('hashchange', sync)
     }
-  }, [conversationId])
+  }, [activeConversationId])
 
   useEffect(() => {
     if (open || sessionStorage.getItem('rem-proactive-seen')) return
@@ -168,7 +224,7 @@ export function ChatWidget() {
   function changeLang(next: WidgetLang) {
     setLang(next)
     saveLang(next)
-    if (conversationId) setConversationLanguage(conversationId, next)
+    if (activeConversationId) setConversationLanguage(activeConversationId, next)
   }
 
   function beginChat(firstQuestion?: string) {
@@ -207,24 +263,26 @@ export function ChatWidget() {
   }
 
   async function send() {
-    if (!conversationId || (!draft.trim() && pendingFiles.length === 0)) return
+    if (!activeConversationId || (!draft.trim() && pendingFiles.length === 0)) return
     const attachments: AttachmentMeta[] = []
     for (const file of pendingFiles) attachments.push(await saveAttachment(file))
-    sendCustomerMessage(conversationId, draft, { attachments, replyTo: replyTo ?? undefined })
+    sendCustomerMessage(activeConversationId, draft, { attachments, replyTo: replyTo ?? undefined })
+    stickToBottom.current = true
+    setScrolledUp(false)
     setDraft('')
     setPendingFiles([])
     setReplyTo(null)
     setShowEmoji(false)
-    setCustomerTyping(conversationId, false)
+    setCustomerTyping(activeConversationId, false)
   }
 
   function onDraft(value: string) {
     setDraft(value)
-    if (!conversationId) return
-    setCustomerTyping(conversationId, value.trim().length > 0)
+    if (!activeConversationId) return
+    setCustomerTyping(activeConversationId, value.trim().length > 0)
     if (typingTimer.current) window.clearTimeout(typingTimer.current)
     typingTimer.current = window.setTimeout(() => {
-      setCustomerTyping(conversationId, false)
+      setCustomerTyping(activeConversationId, false)
     }, 1200)
   }
 
@@ -240,13 +298,21 @@ export function ChatWidget() {
         : copy.usuallyWait
 
   return (
+    <MotionConfig reducedMotion="user">
     <div
       className={`lw-root ${state.config.position} ${lang === 'ur' ? 'ur' : ''}`}
+      data-theme={prefs.dark ? 'dark' : 'light'}
       style={{ ['--lw-primary' as string]: state.config.primaryColor }}
       dir={lang === 'ur' ? 'rtl' : 'ltr'}
     >
+      <AnimatePresence mode="wait" initial={false}>
       {open ? (
-        <section
+        <motion.section
+          key="lw-panel"
+          initial={{ opacity: 0, y: 18, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 14, scale: 0.96 }}
+          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
           className={`lw-panel ${dragging ? 'dragging' : ''}`}
           role="dialog"
           aria-label="Customer support chat"
@@ -265,7 +331,7 @@ export function ChatWidget() {
             <div className="lw-avatar" aria-hidden="true">
               <img src={REM_LOGO} alt="" />
             </div>
-            <div>
+            <div className="lw-header-title">
               <h2>{headerTitle}</h2>
               <p>{headerSub}</p>
             </div>
@@ -278,8 +344,16 @@ export function ChatWidget() {
                   {copy.urdu}
                 </button>
               </div>
+              <button
+                className="lw-icon-btn"
+                type="button"
+                aria-label={prefs.dark ? 'Switch to light theme' : 'Switch to dark theme'}
+                onClick={() => updatePrefs({ dark: !prefs.dark })}
+              >
+                {prefs.dark ? <Sun size={18} /> : <Moon size={18} />}
+              </button>
               <button className="lw-icon-btn" type="button" aria-label={copy.closeChat} onClick={() => setOpen(false)}>
-                ×
+                <X size={18} />
               </button>
             </div>
           </header>
@@ -290,14 +364,10 @@ export function ChatWidget() {
           {!officeOpen ? <div className="lw-banner">{copy.offline}</div> : null}
           {dragging ? <div className="lw-banner">{copy.dropFile}</div> : null}
 
-          {!conversationId ? (
+          {!activeConversationId ? (
             <div className="lw-body lw-welcome">
               <h3>{copy.welcome(state.config.companyName)}</h3>
-              <p>
-                {lang === 'ur'
-                  ? URDU_GREETING
-                  : state.config.greeting}
-              </p>
+              <p>{lang === 'ur' ? URDU_GREETING : state.config.greeting}</p>
               {draft ? <p className="lw-banner">{draft}</p> : null}
               <LeadFields
                 copy={copy}
@@ -332,7 +402,7 @@ export function ChatWidget() {
                     aria-label={`${value} star`}
                     onClick={() => setRating(value)}
                   >
-                    ★
+                    <Star size={18} fill={rating >= value ? 'currentColor' : 'none'} />
                   </button>
                 ))}
               </div>
@@ -345,89 +415,134 @@ export function ChatWidget() {
                 type="button"
                 disabled={!rating}
                 onClick={() => {
-                  rateChat(conversationId, rating, comment)
-                  setShowRating(false)
+                  rateChat(activeConversationId, rating, comment)
+                  setRatingDismissedFor(activeConversationId)
                 }}
               >
                 {copy.sendRating}
               </button>
-              <button className="lw-skip" type="button" onClick={() => setShowRating(false)}>
+              <button className="lw-skip" type="button" onClick={() => setRatingDismissedFor(activeConversationId)}>
                 {copy.skipDetails}
               </button>
             </div>
           ) : (
             <>
-              <div className="lw-body" ref={scroller}>
+              <div className="lw-body-wrap">
+                <div className="lw-body" ref={scroller} onScroll={handleScroll}>
                 {messages.map((message, index) => (
                   <Fragment key={message.id}>
-                  {index === 0 || !isSameDay(messages[index - 1].createdAt, message.createdAt) ? (
-                    <div className="lw-day">{formatDay(message.createdAt)}</div>
-                  ) : null}
-                  <Bubble
-                    message={message}
-                    copy={copy}
-                    visit={conversation?.visit}
-                    onBook={(propertyId, slot) => bookVisit(conversationId, propertyId, slot)}
-                    replyLabel={copy.reply}
-                    downloadLabel={copy.download}
-                    onReply={() =>
-                      setReplyTo({
-                        id: message.id,
-                        role: message.role,
-                        text: message.text || message.attachments?.[0]?.name || 'Attachment',
-                      })
-                    }
-                    onReact={(emoji) => addReaction(conversationId, message.id, emoji, 'customer')}
-                  />
-                  </Fragment>
-                ))}
-                {activity ? (
-                  <ActivityCard activity={activity} elapsed={elapsed} workingLabel={copy.botWorking} />
-                ) : null}
-                {conversation?.agentTyping ? (
-                  <div className="lw-typing" aria-label={copy.typing(conversation.agentName ?? 'Team member')}>
-                    <i />
-                    <i />
-                    <i />
-                  </div>
-                ) : null}
-                {showCapture ? (
-                  <div className="lw-capture">
-                    <strong>{copy.captureTitle}</strong>
-                    <p>{copy.captureHint}</p>
-                    <LeadFields
+                    {index === 0 || !isSameDay(messages[index - 1].createdAt, message.createdAt) ? (
+                      <div className="lw-day">{formatDay(message.createdAt)}</div>
+                    ) : null}
+                    <Bubble
+                      message={message}
                       copy={copy}
-                      name={name || conversation?.visitorName || ''}
-                      email={email}
-                      phone={phone}
-                      onName={setName}
-                      onEmail={setEmail}
-                      onPhone={setPhone}
-                    />
-                    <button
-                      className="lw-primary"
-                      type="button"
-                      onClick={() =>
-                        submitLeadCapture(conversationId, {
-                          visitorName: name,
-                          visitorEmail: email,
-                          visitorPhone: phone,
+                      visit={conversation?.visit}
+                      onBook={(propertyId, slot) => bookVisit(activeConversationId, propertyId, slot)}
+                      replyLabel={copy.reply}
+                      downloadLabel={copy.download}
+                      onReply={() =>
+                        setReplyTo({
+                          id: message.id,
+                          role: message.role,
+                          text: message.text || message.attachments?.[0]?.name || 'Attachment',
                         })
                       }
+                      onReact={(emoji) => addReaction(activeConversationId, message.id, emoji, 'customer')}
+                    />
+                  </Fragment>
+                ))}
+                <AnimatePresence initial={false}>
+                  {activity ? (
+                    <ActivityCard
+                      key={activity.conversationId + activity.startedAt}
+                      activity={activity}
+                      elapsed={elapsed}
+                      workingLabel={copy.botWorking}
+                    />
+                  ) : null}
+                </AnimatePresence>
+                <AnimatePresence>
+                  {conversation?.agentTyping ? (
+                    <motion.div
+                      key="agent-typing"
+                      initial={{ opacity: 0, y: 6, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 4, scale: 0.95 }}
+                      transition={{ duration: 0.18 }}
+                      className="lw-typing"
+                      aria-label={copy.typing(conversation.agentName ?? 'Team member')}
                     >
-                      {copy.saveDetails}
-                    </button>
-                    <button className="lw-skip" type="button" onClick={() => dismissLeadCapture(conversationId)}>
-                      {copy.skipDetails}
-                    </button>
-                  </div>
-                ) : null}
+                      <i />
+                      <i />
+                      <i />
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
+                <AnimatePresence>
+                  {showCapture ? (
+                    <motion.div
+                      key="lead-capture"
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 8 }}
+                      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                      className="lw-capture"
+                    >
+                      <strong>{copy.captureTitle}</strong>
+                      <p>{copy.captureHint}</p>
+                      <LeadFields
+                        copy={copy}
+                        name={name || conversation?.visitorName || ''}
+                        email={email}
+                        phone={phone}
+                        onName={setName}
+                        onEmail={setEmail}
+                        onPhone={setPhone}
+                      />
+                      <button
+                        className="lw-primary"
+                        type="button"
+                        onClick={() =>
+                          submitLeadCapture(activeConversationId, {
+                            visitorName: name,
+                            visitorEmail: email,
+                            visitorPhone: phone,
+                          })
+                        }
+                      >
+                        {copy.saveDetails}
+                      </button>
+                      <button className="lw-skip" type="button" onClick={() => dismissLeadCapture(activeConversationId)}>
+                        {copy.skipDetails}
+                      </button>
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
+                </div>
+                <AnimatePresence>
+                  {scrolledUp ? (
+                    <motion.button
+                      key="jump-bottom"
+                      type="button"
+                      className="lw-jump"
+                      initial={{ opacity: 0, scale: 0.85, y: 8 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.85, y: 8 }}
+                      transition={{ duration: 0.18 }}
+                      onClick={() => jumpToBottom('smooth')}
+                      aria-label="Scroll to latest message"
+                    >
+                      <ChevronDown size={20} />
+                    </motion.button>
+                  ) : null}
+                </AnimatePresence>
               </div>
               {conversation?.handler !== 'human' ? (
                 <button
                   className="lw-footer-link"
                   type="button"
-                  onClick={() => conversationId && requestHuman(conversationId)}
+                  onClick={() => activeConversationId && requestHuman(activeConversationId)}
                 >
                   {copy.talkHuman}
                 </button>
@@ -438,7 +553,7 @@ export function ChatWidget() {
                     {copy.reply}: {replyTo.text}
                   </span>
                   <button type="button" onClick={() => setReplyTo(null)} aria-label={copy.cancelReply}>
-                    ×
+                    <X size={14} />
                   </button>
                 </div>
               ) : null}
@@ -470,7 +585,7 @@ export function ChatWidget() {
                     {copy.cancelReply}
                   </button>
                   <button type="button" className="lw-send" onClick={() => recorder.stop(true)} aria-label={copy.send}>
-                    ➤
+                    <Send size={18} />
                   </button>
                 </div>
               ) : null}
@@ -499,7 +614,7 @@ export function ChatWidget() {
                   aria-label={copy.attach}
                   onClick={() => fileInput.current?.click()}
                 >
-                  📎
+                  <Paperclip size={18} />
                 </button>
                 <button
                   className="lw-tool"
@@ -507,7 +622,7 @@ export function ChatWidget() {
                   aria-label={copy.emoji}
                   onClick={() => setShowEmoji((value) => !value)}
                 >
-                  ☺
+                  <Smile size={18} />
                 </button>
                 <textarea
                   value={draft}
@@ -524,7 +639,7 @@ export function ChatWidget() {
                 />
                 {draft.trim() || pendingFiles.length > 0 ? (
                   <button className="lw-send" type="submit" aria-label={copy.send}>
-                    ➤
+                    <Send size={18} />
                   </button>
                 ) : (
                   <button
@@ -533,21 +648,40 @@ export function ChatWidget() {
                     aria-label="Record voice message"
                     onClick={() => void recorder.start()}
                   >
-                    🎤
+                    <Mic size={18} />
                   </button>
                 )}
               </form>
             </>
           )}
-        </section>
+        </motion.section>
       ) : (
-        <div className="lw-closed">
-          {proactive ? (
-            <button className="lw-teaser" type="button" onClick={() => setOpen(true)}>
-              {copy.proactive}
-            </button>
-          ) : null}
-          <button
+        <motion.div
+          key="lw-closed"
+          className="lw-closed"
+          initial={{ opacity: 0, scale: 0.9, y: 10 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.9, y: 10 }}
+          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <AnimatePresence>
+            {proactive ? (
+              <motion.button
+                key="lw-teaser"
+                initial={{ opacity: 0, y: 8, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 6, scale: 0.95 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className="lw-teaser"
+                type="button"
+                onClick={() => setOpen(true)}
+              >
+                {copy.proactive}
+              </motion.button>
+            ) : null}
+          </AnimatePresence>
+          <motion.button
+            whileTap={{ scale: 0.94 }}
             className="lw-bubble"
             type="button"
             aria-label={unread ? copy.openChatUnread(unread) : copy.openChat}
@@ -555,10 +689,12 @@ export function ChatWidget() {
           >
             <img className="lw-bubble-logo" src={REM_LOGO} alt="" />
             {unread > 0 ? <span className="lw-unread">{unread}</span> : null}
-          </button>
-        </div>
+          </motion.button>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
+    </MotionConfig>
   )
 }
 
@@ -599,7 +735,7 @@ function LeadFields({
         <input
           value={phone}
           onChange={(event) => onPhone(event.target.value)}
-          placeholder="+92 300 0000000"
+          placeholder="+971 50 000 0000"
           autoComplete="tel"
         />
       </label>
@@ -627,7 +763,12 @@ function Bubble({
   onReact: (emoji: string) => void
 }) {
   return (
-    <div className={`lw-msg ${message.role}`}>
+    <motion.div
+      className={`lw-msg ${message.role}`}
+      initial={{ opacity: 0, y: 10, scale: message.role === 'system' ? 0.96 : 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+    >
       <div className="lw-bubble-msg">
         {message.replyTo ? <div className="lw-quote">{message.replyTo.text}</div> : null}
         {message.attachments?.map((file) => (
@@ -635,8 +776,8 @@ function Bubble({
         ))}
         {message.text}
         {message.streaming ? '▍' : ''}
-        {message.properties?.map((id) => (
-          <PropertyCard key={id} id={id} copy={copy} visit={visit} onBook={onBook} />
+        {message.properties?.map((id, idx) => (
+          <PropertyCard key={id} id={id} index={idx} copy={copy} visit={visit} onBook={onBook} />
         ))}
         {message.role !== 'system' ? (
           <span className="lw-meta">
@@ -644,39 +785,41 @@ function Bubble({
             {message.role === 'customer' ? <Ticks status={message.status} /> : null}
           </span>
         ) : null}
-        {message.role !== 'system' ? (
-          <div className="lw-msg-actions">
-            <button type="button" onClick={onReply}>
-              {replyLabel}
-            </button>
-            {CHAT_EMOJIS.slice(0, 3).map((emoji) => (
-              <button key={emoji} type="button" onClick={() => onReact(emoji)}>
-                {emoji}
-              </button>
-            ))}
-          </div>
-        ) : null}
-        {message.reactions ? (
+        {message.reactions && Object.keys(message.reactions).length > 0 ? (
           <div className="lw-reactions">
             {Object.entries(message.reactions).map(([emoji, people]) => (
-              <span key={emoji}>
+              <span key={emoji} className="lw-reaction-pill">
                 {emoji} {people.length}
               </span>
             ))}
           </div>
         ) : null}
       </div>
-    </div>
+      {message.role !== 'system' ? (
+        <div className="lw-msg-actions">
+          <button type="button" onClick={onReply}>
+            <CornerUpLeft size={12} /> {replyLabel}
+          </button>
+          {CHAT_EMOJIS.slice(0, 3).map((emoji) => (
+            <button key={emoji} type="button" onClick={() => onReact(emoji)} aria-label={`React ${emoji}`}>
+              {emoji}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </motion.div>
   )
 }
 
 function PropertyCard({
   id,
+  index,
   copy,
   visit,
   onBook,
 }: {
   id: string
+  index: number
   copy: ReturnType<typeof t>
   visit?: SiteVisit | null
   onBook: (propertyId: string, slot: string) => void
@@ -685,26 +828,43 @@ function PropertyCard({
   const property = findProperty(id)
   if (!property) return null
   return (
-    <div className="lw-property">
-      <div className="lw-property-art" aria-hidden="true">{property.art}</div>
+    <motion.div
+      className="lw-property"
+      initial={{ opacity: 0, y: 10, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: 0.28, delay: Math.min(index * 0.08, 0.24), ease: [0.22, 1, 0.36, 1] }}
+    >
+      <img className="lw-property-img" src={property.image} alt={property.imageAlt} />
       <div className="lw-property-body">
         <strong>{property.title}</strong>
-        <span>{property.area}, {property.city}</span>
-        <span>{property.beds ? `${copy.beds(property.beds)} · ` : ''}{property.size}</span>
         <b>{formatPrice(property.price)}</b>
+        <span>
+          {property.area} · {property.beds ? copy.beds(property.beds) : 'Studio'}
+        </span>
         {visit?.propertyId === id ? (
-          <em>✓ {copy.visitRequested}: {copy.slots[visit.slot] ?? visit.slot}</em>
+          <em>
+            <Check size={14} /> {copy.visitRequested}: {copy.slots[visit.slot] ?? visit.slot}
+          </em>
         ) : picking ? (
           VISIT_SLOTS.map((slot) => (
-            <button key={slot} type="button" onClick={() => { onBook(id, slot); setPicking(false) }}>
+            <button
+              key={slot}
+              type="button"
+              onClick={() => {
+                onBook(id, slot)
+                setPicking(false)
+              }}
+            >
               {copy.slots[slot] ?? slot}
             </button>
           ))
         ) : (
-          <button type="button" onClick={() => setPicking(true)}>{copy.bookVisit}</button>
+          <button type="button" onClick={() => setPicking(true)}>
+            {copy.bookVisit}
+          </button>
         )}
       </div>
-    </div>
+    </motion.div>
   )
 }
 
@@ -718,7 +878,10 @@ function AttachmentView({ file, downloadLabel }: { file: AttachmentMeta; downloa
   }
   return (
     <button className="lw-file" type="button" onClick={() => void downloadAttachment(file)}>
-      📄 {file.name} · {formatBytes(file.size)} · {downloadLabel}
+      <FileText size={16} />
+      <span>
+        {file.name} · {formatBytes(file.size)} · {downloadLabel}
+      </span>
     </button>
   )
 }
@@ -732,21 +895,147 @@ function ActivityCard({
   elapsed: number
   workingLabel: string
 }) {
+  const [expanded, setExpanded] = useState(true)
+  const total = activity.steps.length
+  const doneCount = activity.steps.filter((step) => step.status === 'done').length
+  const allDone = total > 0 && doneCount === total
+  const activeStep = activity.steps.find((step) => step.status === 'active')
+  const headline = allDone
+    ? activity.steps[total - 1]?.label ?? workingLabel
+    : activeStep?.label ?? workingLabel
+  const stepNum = Math.min(total, doneCount + (allDone ? 0 : 1))
+  const progress = total === 0 ? 0 : allDone ? 1 : (doneCount + 0.35) / total
+  // Reveal steps progressively as each becomes active or completed (Gemini-style).
+  const visibleSteps = activity.steps.filter((step) => step.status !== 'waiting')
+
   return (
-    <div className="lw-activity" aria-live="polite">
-      <div className="lw-activity-top">
-        <span>{workingLabel}</span>
-        <span className="lw-timer">{elapsed}s</span>
-      </div>
-      {activity.steps.map((step) => (
-        <div key={step.id} className={`lw-step ${step.status}`}>
-          <span className="lw-dot">{step.status === 'done' ? '✓' : step.status === 'active' ? '◉' : ''}</span>
-          <span>
-            {step.label}
-            {step.status === 'active' ? '...' : ''}
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 12, scale: 0.97 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: -8, scale: 0.97 }}
+      transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+      className="lw-activity"
+      aria-live="polite"
+    >
+      <button
+        type="button"
+        className="lw-activity-toggle"
+        onClick={() => setExpanded((value) => !value)}
+        aria-expanded={expanded}
+      >
+        <motion.span
+          className={`lw-sparkle ${allDone ? 'done' : ''}`}
+          aria-hidden="true"
+          animate={allDone ? { rotate: 0, scale: [1, 1.15, 1] } : { rotate: [0, 12, -10, 0] }}
+          transition={
+            allDone
+              ? { duration: 0.32 }
+              : { duration: 2.2, repeat: Infinity, ease: 'easeInOut' }
+          }
+        >
+          {allDone ? <Check size={13} strokeWidth={2.5} /> : <Sparkles size={13} />}
+        </motion.span>
+
+        <span className="lw-activity-ticker">
+          <span className="lw-ticker-kicker">
+            <span>{workingLabel}</span>
+            <span>·</span>
+            <span>
+              {stepNum}/{total}
+            </span>
           </span>
-        </div>
-      ))}
-    </div>
+          <span className="lw-ticker-line">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={allDone ? 'done' : activeStep?.id ?? 'idle'}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                className={allDone ? '' : 'lw-shimmer'}
+                style={{ display: 'inline-block' }}
+              >
+                {headline}
+              </motion.span>
+            </AnimatePresence>
+          </span>
+        </span>
+
+        <span className="lw-timer">{elapsed}s</span>
+        <motion.span
+          className="lw-chevron"
+          animate={{ rotate: expanded ? 180 : 0 }}
+          transition={{ duration: 0.2 }}
+          aria-hidden="true"
+        >
+          <ChevronDown size={16} />
+        </motion.span>
+      </button>
+
+      <div className="lw-progress-track" aria-hidden="true">
+        <motion.div
+          className="lw-progress-bar"
+          initial={{ scaleX: 0.08 }}
+          animate={{ scaleX: progress }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        />
+      </div>
+
+      <AnimatePresence initial={false}>
+        {expanded && visibleSteps.length > 0 ? (
+          <motion.div
+            key="trail"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            style={{ overflow: 'hidden' }}
+          >
+            <div className="lw-trail">
+              <AnimatePresence initial={false}>
+                {visibleSteps.map((step) => (
+                  <motion.div
+                    key={step.id}
+                    layout
+                    initial={{ opacity: 0, y: 8, height: 0 }}
+                    animate={{ opacity: 1, y: 0, height: 'auto' }}
+                    transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                    className={`lw-step ${step.status}`}
+                  >
+                    <span className="lw-dot" aria-hidden="true">
+                      {step.status === 'active' ? <span className="lw-step-ring" /> : null}
+                      <AnimatePresence mode="wait" initial={false}>
+                        {step.status === 'done' ? (
+                          <motion.span
+                            key="check"
+                            initial={{ scale: 0, rotate: -35, opacity: 0 }}
+                            animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                            transition={{ type: 'spring', stiffness: 460, damping: 24 }}
+                            style={{ display: 'grid', placeItems: 'center' }}
+                          >
+                            <Check size={12} strokeWidth={2.5} />
+                          </motion.span>
+                        ) : (
+                          <motion.span
+                            key="dot"
+                            className="lw-spinner-dot"
+                            animate={{ scale: [0.8, 1.15, 0.8], opacity: [0.6, 1, 0.6] }}
+                            transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
+                          />
+                        )}
+                      </AnimatePresence>
+                    </span>
+                    <span className={step.status === 'active' ? 'lw-shimmer' : ''}>
+                      {step.label}
+                    </span>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </motion.div>
   )
 }

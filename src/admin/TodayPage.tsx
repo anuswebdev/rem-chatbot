@@ -1,12 +1,20 @@
 import { useState } from 'react'
-import { Check, Mail, Phone } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { Award, Check, Mail, MessageSquare, Phone } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useNow } from '../hooks/useNow'
 import { useSupportState } from '../hooks/useSupport'
+import {
+  buildWhatsAppLink,
+  estimateLeadValue,
+  extractBuyerBrief,
+  isQuietHotLead,
+} from '../lib/crm'
 import { followUpGroup, followUpLabel, lateBy, QUICK_TIMES, type FollowUpGroup } from '../lib/followUp'
 import { attentionLabel, formatWait, initials, stageLabel } from '../lib/format'
+import { formatPrice } from '../lib/properties'
 import { completeFollowUp, needsAttentionNow, setFollowUp, waitingMs } from '../mock/store'
-import type { Conversation } from '../types'
+import type { Conversation, Message } from '../types'
 
 const GROUPS: Array<{ id: FollowUpGroup; title: string; empty: string }> = [
   { id: 'overdue', title: 'Overdue', empty: 'Nothing overdue.' },
@@ -15,7 +23,8 @@ const GROUPS: Array<{ id: FollowUpGroup; title: string; empty: string }> = [
   { id: 'upcoming', title: 'Upcoming', empty: 'Nothing scheduled after today.' },
 ]
 
-const iconButton = 'grid h-9 w-9 shrink-0 place-items-center rounded-full border border-black/10 hover:bg-sand'
+const iconButton =
+  'grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line text-ink hover:border-action hover:bg-surface-muted'
 
 interface Completed {
   id: string
@@ -25,7 +34,7 @@ interface Completed {
 }
 
 export function TodayPage() {
-  const { conversations, agentName } = useSupportState()
+  const { conversations, messages, agentName } = useSupportState()
   const now = useNow()
   const [mine, setMine] = useState(false)
   const [completed, setCompleted] = useState<Completed | null>(null)
@@ -34,8 +43,13 @@ export function TodayPage() {
     .filter((lead) => !mine || lead.assignedTo === agentName)
     .sort((a, b) => (a.followUpAt ?? a.lastAt) - (b.followUpAt ?? b.lastAt))
   const inGroup = (id: FollowUpGroup) => leads.filter((lead) => followUpGroup(lead, now) === id)
-  const overdue = inGroup('overdue').length
-  const later = inGroup('today').length
+  const overdueLeads = inGroup('overdue')
+  const laterLeads = inGroup('today')
+  const quietHotCount = leads.filter((lead) => isQuietHotLead(lead, now)).length
+  const atRiskValue = overdueLeads.reduce(
+    (sum, lead) => sum + estimateLeadValue(lead, messages[lead.id] ?? []),
+    0,
+  )
 
   function complete(lead: Conversation) {
     if (lead.followUpAt == null) return
@@ -49,67 +63,103 @@ export function TodayPage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="font-display text-3xl">Today</h1>
-            <p className="mt-1 text-sm text-black/55">
-              {overdue + later === 0
+            <p className="mt-1 text-sm text-text-muted tabular-nums">
+              {overdueLeads.length + laterLeads.length === 0
                 ? 'No follow-ups left for today.'
-                : `${overdue} overdue · ${later} later today`}
+                : `${overdueLeads.length} overdue · ${laterLeads.length} later today`}
             </p>
           </div>
-          <div className="flex rounded-full bg-black/5 p-1 text-xs font-semibold" role="group" aria-label="Whose leads">
+          <div
+            className="flex rounded-full border border-line bg-surface-muted p-1 text-xs font-semibold"
+            role="group"
+            aria-label="Whose leads"
+          >
             {[false, true].map((value) => (
               <button
                 key={String(value)}
                 type="button"
                 aria-pressed={mine === value}
                 onClick={() => setMine(value)}
-                className={`rounded-full px-3 py-1.5 ${mine === value ? 'bg-white shadow-sm' : 'text-black/55'}`}
+                className={`relative min-h-[40px] rounded-full px-4 transition-colors ${
+                  mine === value ? 'text-ink' : 'text-text-muted'
+                }`}
               >
-                {value ? 'My leads' : 'Everyone'}
+                {mine === value ? (
+                  <motion.span
+                    layoutId="today-scope-pill"
+                    className="absolute inset-0 rounded-full bg-surface shadow-sm"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                  />
+                ) : null}
+                <span className="relative z-10">{value ? 'My leads' : 'Everyone'}</span>
               </button>
             ))}
           </div>
         </div>
 
+        {/* Clean daily focus strip */}
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <FocusStat label="Overdue" value={String(overdueLeads.length)} urgent={overdueLeads.length > 0} />
+          <FocusStat label="Due today" value={String(laterLeads.length)} />
+          <FocusStat label="Quiet hot leads" value={String(quietHotCount)} />
+          <FocusStat label="Overdue value" value={formatPrice(atRiskValue)} />
+        </div>
+
         <div role="status">
-          {completed ? (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-teal/10 px-4 py-2 text-sm">
-              <span>Follow-up with {completed.name} done.</span>
-              <span className="flex gap-1 font-semibold text-teal-dark">
-                <button
-                  type="button"
-                  className="rounded-full px-3 py-1 hover:bg-teal/10"
-                  onClick={() => {
-                    setFollowUp(completed.id, completed.at, completed.note)
-                    setCompleted(null)
-                  }}
-                >
-                  Undo
-                </button>
-                <button
-                  type="button"
-                  className="rounded-full px-3 py-1 hover:bg-teal/10"
-                  onClick={() => setCompleted(null)}
-                >
-                  Dismiss
-                </button>
-              </span>
-            </div>
-          ) : null}
+          <AnimatePresence>
+            {completed ? (
+              <motion.div
+                key={completed.id}
+                initial={{ opacity: 0, y: -8, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -8, scale: 0.98 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-action/25 bg-action/10 px-4 py-2 text-sm text-ink"
+              >
+                <span>Follow-up with {completed.name} done.</span>
+                <span className="flex gap-1 font-semibold text-action-dark">
+                  <button
+                    type="button"
+                    className="min-h-[44px] rounded-full px-4 hover:bg-action/15"
+                    onClick={() => {
+                      setFollowUp(completed.id, completed.at, completed.note)
+                      setCompleted(null)
+                    }}
+                  >
+                    Undo
+                  </button>
+                  <button
+                    type="button"
+                    className="min-h-[44px] rounded-full px-4 hover:bg-action/15"
+                    onClick={() => setCompleted(null)}
+                  >
+                    Dismiss
+                  </button>
+                </span>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
         </div>
 
         {GROUPS.map((group) => {
           const items = inGroup(group.id)
           return (
             <section key={group.id} className="mt-6" aria-label={group.title}>
-              <h2 className={`font-semibold ${group.id === 'overdue' && items.length ? 'text-coral' : ''}`}>
-                {group.title} <span className="font-normal text-black/45">{items.length}</span>
+              <h2 className={`font-semibold ${group.id === 'overdue' && items.length ? 'text-urgent' : 'text-ink'}`}>
+                {group.title} <span className="font-normal text-text-muted tabular-nums">{items.length}</span>
               </h2>
               {items.length === 0 ? (
-                <p className="mt-1 text-sm text-black/50">{group.empty}</p>
+                <p className="mt-1 text-sm text-text-muted">{group.empty}</p>
               ) : (
-                <ul className="mt-2 divide-y divide-black/5 rounded-2xl bg-white shadow-sm">
+                <ul className="mt-2 divide-y divide-line rounded-2xl border border-line bg-surface shadow-sm">
                   {items.map((lead) => (
-                    <LeadRow key={lead.id} lead={lead} now={now} onDone={() => complete(lead)} />
+                    <LeadRow
+                      key={lead.id}
+                      lead={lead}
+                      messages={messages[lead.id] ?? []}
+                      now={now}
+                      onDone={() => complete(lead)}
+                    />
                   ))}
                 </ul>
               )}
@@ -121,30 +171,67 @@ export function TodayPage() {
   )
 }
 
-function LeadRow({ lead, now, onDone }: { lead: Conversation; now: number; onDone: () => void }) {
+function FocusStat({ label, value, urgent }: { label: string; value: string; urgent?: boolean }) {
+  return (
+    <div className="rounded-2xl border border-line bg-surface px-4 py-3 shadow-sm">
+      <p className="text-xs text-text-muted">{label}</p>
+      <p className={`mt-1 font-display text-2xl font-semibold tabular-nums ${urgent ? 'text-urgent' : 'text-ink'}`}>
+        {value}
+      </p>
+    </div>
+  )
+}
+
+function LeadRow({
+  lead,
+  messages,
+  now,
+  onDone,
+}: {
+  lead: Conversation
+  messages: Message[]
+  now: number
+  onDone: () => void
+}) {
   const at = lead.followUpAt
   const late = at != null && at <= now
   const wait = waitingMs(lead, now)
   const alert = needsAttentionNow(lead, now) && !lead.resolved
+  const value = estimateLeadValue(lead, messages)
+  const brief = extractBuyerBrief(lead, messages)
+  const quietHot = isQuietHotLead(lead, now)
+  const waLink = buildWhatsAppLink(lead)
 
   return (
     <li className="flex flex-wrap items-center gap-3 p-4">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-teal/15 text-sm font-semibold text-teal-dark">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-action/15 text-sm font-semibold text-action-dark">
         {initials(lead.visitorName)}
       </span>
       <div className="min-w-0 flex-1 basis-56">
-        <Link to={`/admin?chat=${lead.id}&details=1`} className="text-sm font-semibold hover:underline">
-          {lead.visitorName}
-        </Link>
-        <span className="text-xs text-black/50">
-          {' '}
-          · {stageLabel(lead.leadStage)} · {stageLabel(lead.leadScore)}
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <Link to={`/admin?chat=${lead.id}&details=1`} className="text-sm font-semibold text-ink hover:underline">
+            {lead.visitorName}
+          </Link>
+          <span className="text-xs font-bold text-action-dark tabular-nums">{formatPrice(value)}</span>
+          {brief.goldenVisa ? (
+            <span className="inline-flex items-center gap-1 rounded bg-success/10 px-1.5 py-0.5 text-[11px] font-semibold text-success">
+              <Award size={11} /> Visa
+            </span>
+          ) : null}
+          {quietHot ? (
+            <span className="rounded bg-warning-soft px-1.5 py-0.5 text-[11px] font-semibold text-warning">
+              Quiet hot
+            </span>
+          ) : null}
+        </div>
+        <p className="text-xs text-text-muted">
+          {stageLabel(lead.leadStage)} · {stageLabel(lead.leadScore)}
           {lead.assignedTo ? ` · ${lead.assignedTo}` : ' · Unassigned'}
-        </span>
-        <p className="mt-0.5 break-words text-sm text-black/65">{lead.followUpNote || lead.lastMessage}</p>
-        <p className="mt-0.5 text-xs text-black/50">
+        </p>
+        <p className="mt-0.5 break-words text-sm text-text-muted">{lead.followUpNote || lead.lastMessage}</p>
+        <p className="mt-0.5 text-xs text-text-muted tabular-nums">
           {at != null ? (
-            <span className={late ? 'font-semibold text-coral' : 'font-semibold'}>
+            <span className={late ? 'font-semibold text-urgent' : 'font-semibold text-ink'}>
               {followUpLabel(at, now)}
               {late ? ` · ${lateBy(at, now)}` : ''}
             </span>
@@ -158,7 +245,19 @@ function LeadRow({ lead, now, onDone }: { lead: Conversation; now: number; onDon
           ) : null}
         </p>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {waLink ? (
+          <a
+            href={waLink}
+            target="_blank"
+            rel="noreferrer"
+            className={iconButton}
+            aria-label={`WhatsApp ${lead.visitorName}`}
+            title="Message on WhatsApp"
+          >
+            <MessageSquare size={16} />
+          </a>
+        ) : null}
         {lead.visitorPhone ? (
           <a
             href={`tel:${lead.visitorPhone.replace(/[^+\d]/g, '')}`}
@@ -166,7 +265,7 @@ function LeadRow({ lead, now, onDone }: { lead: Conversation; now: number; onDon
             aria-label={`Call ${lead.visitorName}`}
             title={lead.visitorPhone}
           >
-            <Phone size={15} />
+            <Phone size={16} />
           </a>
         ) : null}
         {lead.visitorEmail ? (
@@ -176,7 +275,7 @@ function LeadRow({ lead, now, onDone }: { lead: Conversation; now: number; onDon
             aria-label={`Email ${lead.visitorName}`}
             title={lead.visitorEmail}
           >
-            <Mail size={15} />
+            <Mail size={16} />
           </a>
         ) : null}
         <select
@@ -186,7 +285,7 @@ function LeadRow({ lead, now, onDone }: { lead: Conversation; now: number; onDon
             if (choice) setFollowUp(lead.id, choice.at(Date.now()), lead.followUpNote)
           }}
           aria-label={`${at == null ? 'Schedule' : 'Snooze'} follow-up with ${lead.visitorName}`}
-          className="h-9 w-28 rounded-full border border-black/10 bg-white px-3 text-xs font-semibold"
+          className="h-11 w-32 rounded-full border border-line bg-surface px-3 text-xs font-semibold text-ink"
         >
           <option value="" disabled>
             {at == null ? 'Schedule' : 'Snooze'}
@@ -202,7 +301,7 @@ function LeadRow({ lead, now, onDone }: { lead: Conversation; now: number; onDon
             type="button"
             onClick={onDone}
             aria-label={`Mark follow-up with ${lead.visitorName} done`}
-            className="inline-flex h-9 items-center gap-1 rounded-full bg-teal px-3 text-xs font-semibold text-white"
+            className="inline-flex h-11 items-center gap-1.5 rounded-full bg-action px-4 text-xs font-semibold text-white hover:bg-action-dark"
           >
             <Check size={14} /> Done
           </button>

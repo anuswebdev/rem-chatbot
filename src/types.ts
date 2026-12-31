@@ -149,6 +149,15 @@ export interface Conversation {
   assignedTo: string | null
   pinned?: boolean
   visit?: SiteVisit | null
+  stageUpdatedAt?: number
+  estimatedValue?: number
+  briefOverrides?: {
+    area?: string
+    beds?: string
+    budget?: string
+    type?: string
+    timeline?: string
+  }
 }
 
 export interface SiteVisit {

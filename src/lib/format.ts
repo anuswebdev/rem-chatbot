@@ -81,10 +81,10 @@ export function messagePreview(message: {
 }): string {
   if (message.text) return message.text
   const file = message.attachments?.[0]
-  if (file?.kind === 'audio') return '🎤 Voice message'
-  if (file?.kind === 'image') return '📷 Photo'
-  if (file) return `📄 ${file.name}`
-  if (message.properties?.length) return '🏠 Property suggestion'
+  if (file?.kind === 'audio') return 'Voice message'
+  if (file?.kind === 'image') return 'Photo'
+  if (file) return file.name
+  if (message.properties?.length) return 'Property suggestion'
   return ''
 }
 

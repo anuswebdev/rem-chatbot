@@ -35,13 +35,14 @@ const controllers = new Map<string, AbortController>()
 // Must be defined before loadState() runs below.
 const OLD_DEMO_FOLLOW_UPS = ['Today', 'Today, 16:30', 'Tomorrow, 11:00', 'Today, 17:00', 'Next Monday', 'In 90 days']
 
-let state: SupportState = loadState()
+let state: SupportState = loadState(true)
 persist()
 let channel: BroadcastChannel | null = null
 
 function withBrandConfig(config?: Partial<WidgetConfig>): WidgetConfig {
   const merged = { ...defaultConfig, ...config }
   if (merged.greeting === OLD_GREETING) merged.greeting = defaultConfig.greeting
+  if (merged.primaryColor === '#3e7dbf') merged.primaryColor = defaultConfig.primaryColor
   const stale =
     merged.companyName === 'Lumen CRM' ||
     merged.productName === 'Lumen Assist' ||
@@ -58,20 +59,33 @@ function withBrandConfig(config?: Partial<WidgetConfig>): WidgetConfig {
   }
 }
 
-function loadState(): SupportState {
+function loadState(freshBoot = false): SupportState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return loadOldState() ?? createSeedState()
     const parsed = JSON.parse(raw) as SupportState
     if (!parsed?.conversations || !parsed?.messages) return createSeedState()
     const seed = createSeedState()
+    const messages = freshBoot
+      ? Object.fromEntries(
+          Object.entries(parsed.messages).map(([id, list]) => [
+            id,
+            list.filter((item) => !(item.streaming && !item.text)),
+          ]),
+        )
+      : parsed.messages
     return {
       ...seed,
       ...parsed,
+      messages,
+      // On page refresh no async runBot loop is alive, so clear stale busy/activity flags.
+      botActivity: freshBoot ? {} : (parsed.botActivity ?? {}),
       config: withBrandConfig(parsed.config),
       cannedReplies: parsed.cannedReplies?.length ? parsed.cannedReplies : defaultCannedReplies,
       teammates: parsed.teammates?.length ? parsed.teammates : seed.teammates,
-      conversations: parsed.conversations.map(normalizeConversation),
+      conversations: parsed.conversations.map((item) =>
+        normalizeConversation(freshBoot ? { ...item, botBusy: false } : item),
+      ),
     }
   } catch {
     return createSeedState()
@@ -208,6 +222,7 @@ function normalizeConversation(conversation: Conversation): Conversation {
     pageContext: conversation.pageContext ?? emptyPageContext(),
     tags: conversation.tags ?? [],
     assignedTo: conversation.assignedTo ?? null,
+    stageUpdatedAt: conversation.stageUpdatedAt ?? conversation.history.at(-1)?.createdAt ?? conversation.lastAt,
   }
 }
 
@@ -336,6 +351,7 @@ export function createConversation(
     pageContext,
     tags: [],
     assignedTo: null,
+    stageUpdatedAt: Date.now(),
   }
 
   state.conversations = [conversation, ...state.conversations]
@@ -457,8 +473,10 @@ async function runBot(conversationId: string, text: string) {
 
     const activity = state.botActivity[conversationId]
     if (activity) {
+      activity.currentStepIndex = activity.steps.length
       activity.steps = activity.steps.map((step) => ({ ...step, status: 'done' }))
       emit()
+      await wait(420, controller.signal)
     }
 
     const messageId = uid('m')
@@ -722,7 +740,7 @@ export function setConversationLanguage(conversationId: string, language: Widget
 export function flagWaitingConversations(now = Date.now()) {
   let changed = false
   for (const conversation of state.conversations) {
-    if (isSlaBreached(conversation, now) && conversation.attentionReason !== 'waiting_long') {
+    if (isSlaBreached(conversation, now) && (!conversation.needsAttention || conversation.attentionReason == null)) {
       conversation.needsAttention = true
       conversation.attentionReason = conversation.attentionReason ?? 'waiting_long'
       changed = true
@@ -810,11 +828,37 @@ export function addNote(conversationId: string, text: string) {
   emit()
 }
 
-export function setLeadStage(conversationId: string, stage: LeadStage) {
+export function setLeadStage(conversationId: string, stage: LeadStage, restoredAt?: number) {
   const conversation = findConversation(conversationId)
   if (!conversation || conversation.leadStage === stage) return
   conversation.leadStage = stage
-  addHistory(conversation, `Stage set to ${stageLabel(stage)}`)
+  conversation.stageUpdatedAt = restoredAt ?? Date.now()
+  addHistory(
+    conversation,
+    restoredAt != null ? `Stage restored to ${stageLabel(stage)}` : `Stage set to ${stageLabel(stage)}`,
+  )
+  emit()
+}
+
+export function updateBriefField(
+  conversationId: string,
+  field: 'area' | 'beds' | 'budget' | 'type' | 'timeline',
+  value: string,
+) {
+  const conversation = findConversation(conversationId)
+  if (!conversation) return
+  const next = { ...(conversation.briefOverrides ?? {}) }
+  const trimmed = value.trim()
+  if (trimmed) next[field] = trimmed
+  else delete next[field]
+  conversation.briefOverrides = next
+  emit()
+}
+
+export function setEstimatedValue(conversationId: string, value: number | undefined) {
+  const conversation = findConversation(conversationId)
+  if (!conversation) return
+  conversation.estimatedValue = value && value > 0 ? Math.round(value) : undefined
   emit()
 }
 
@@ -917,7 +961,7 @@ export function bookVisit(conversationId: string, propertyId: string, slot: stri
     createdAt: Date.now(),
     status: 'delivered',
   })
-  touchConversation(conversation, `📅 Visit requested: ${slot}`)
+  touchConversation(conversation, `Visit requested: ${slot}`)
   emit()
 }
 

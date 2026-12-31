@@ -1,7 +1,8 @@
 import { Bot, Pin } from 'lucide-react'
 import { Ticks } from '../components/Ticks'
 import { useNow } from '../hooks/useNow'
-import { attentionLabel, formatListTime, formatRelative, initials } from '../lib/format'
+import { isQuietHotLead } from '../lib/crm'
+import { attentionLabel, formatListTime, formatRelative, initials, stageLabel } from '../lib/format'
 import { useVisitors } from '../mock/presence'
 import { isSlaBreached, needsAttentionNow, waitingMs } from '../mock/store'
 import type { Conversation, Message } from '../types'
@@ -18,6 +19,7 @@ const FILTERS: Array<{ id: Filter; label: string }> = [
 interface Props {
   conversations: Conversation[]
   messages: Record<string, Message[]>
+  counts: Record<Filter, number>
   activeId: string | null
   query: string
   filter: Filter
@@ -29,6 +31,7 @@ interface Props {
 export function ConversationList({
   conversations,
   messages,
+  counts,
   activeId,
   query,
   filter,
@@ -40,14 +43,17 @@ export function ConversationList({
   const visitors = useVisitors()
 
   return (
-    <section className="flex h-full w-full flex-col border-r border-black/5 bg-white md:w-[320px]">
-      <div className="space-y-3 px-4 pb-2 pt-4">
-        <h1 className="font-display text-xl font-semibold">Chats</h1>
+    <section className="flex h-full w-full flex-col border-r border-line bg-surface md:w-[320px]">
+      <div className="space-y-3 px-4 pb-3 pt-4">
+        <div className="flex items-baseline justify-between">
+          <h1 className="font-display text-xl font-semibold">Chats</h1>
+          <span className="text-xs font-medium text-text-muted tabular-nums">{counts.all} total</span>
+        </div>
         <input
           value={query}
           onChange={(event) => onQuery(event.target.value)}
-          placeholder="Search"
-          className="w-full rounded-full bg-sand px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-teal/40"
+          placeholder="Search name, message or tag"
+          className="min-h-[44px] w-full rounded-full border border-line bg-surface-muted px-4 py-2 text-sm text-ink outline-none placeholder:text-text-muted focus:border-action"
           aria-label="Search conversations"
         />
         <div className="grid grid-cols-4 gap-1">
@@ -57,11 +63,12 @@ export function ConversationList({
               type="button"
               onClick={() => onFilter(item.id)}
               aria-pressed={filter === item.id}
-              className={`rounded-full py-1 text-xs font-medium ${
-                filter === item.id ? 'bg-teal text-white' : 'text-black/55 hover:bg-sand'
+              className={`inline-flex min-h-[44px] flex-col items-center justify-center rounded-xl text-[11px] font-semibold leading-tight ${
+                filter === item.id ? 'bg-action text-white' : 'text-text-muted hover:bg-surface-muted'
               }`}
             >
-              {item.label}
+              <span>{item.label}</span>
+              <span className="tabular-nums opacity-85">{counts[item.id]}</span>
             </button>
           ))}
         </div>
@@ -69,11 +76,12 @@ export function ConversationList({
 
       <div className="min-h-0 flex-1 overflow-auto">
         {conversations.length === 0 ? (
-          <p className="p-4 text-sm text-black/50">No chats here.</p>
+          <p className="p-4 text-sm text-text-muted">No chats match this filter.</p>
         ) : (
           conversations.map((conversation) => {
             const late = isSlaBreached(conversation, now)
             const attention = needsAttentionNow(conversation, now)
+            const quietHot = isQuietHotLead(conversation, now)
             const unread = conversation.unreadAdmin > 0
             const online = visitors.some((item) => item.conversationId === conversation.id)
             const last = messages[conversation.id]?.filter((item) => !item.whisper).at(-1)
@@ -84,30 +92,30 @@ export function ConversationList({
                 type="button"
                 onClick={() => onSelect(conversation.id)}
                 title={attention ? attentionLabel(late ? 'waiting_long' : conversation.attentionReason) : undefined}
-                className={`flex w-full items-center gap-3 px-4 py-3 text-left ${
-                  activeId === conversation.id ? 'bg-teal/15' : 'hover:bg-sand'
+                className={`flex min-h-[72px] w-full items-center gap-3 border-b border-line/60 px-4 py-3 text-left ${
+                  activeId === conversation.id ? 'bg-action/12' : 'hover:bg-surface-muted'
                 }`}
               >
-                <div className="relative grid h-12 w-12 shrink-0 place-items-center rounded-full bg-teal/15 text-sm font-semibold text-teal-dark">
+                <div className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-action/15 text-sm font-semibold text-action-dark">
                   {initials(conversation.visitorName)}
                   {online ? (
-                    <span className="absolute right-0 top-0 h-3 w-3 rounded-full bg-[#22a861]" aria-label="Online" />
+                    <span className="absolute right-0 top-0 h-3 w-3 rounded-full border-2 border-surface bg-[#22a861]" aria-label="Online" />
                   ) : null}
                   {conversation.handler === 'bot' ? (
                     <span
-                      className="absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full bg-[#052844] text-white"
+                      className="absolute -bottom-0.5 -right-0.5 grid h-5 w-5 place-items-center rounded-full bg-[#052844] text-white"
                       aria-label="Bot is replying"
                     >
-                      <Bot size={10} />
+                      <Bot size={11} />
                     </span>
                   ) : null}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
-                    <p className="truncate text-sm font-semibold">{conversation.visitorName}</p>
-                    <span className={`shrink-0 text-[11px] ${late ? 'font-semibold text-coral' : 'text-black/40'}`}>
+                    <p className="truncate text-sm font-semibold text-ink">{conversation.visitorName}</p>
+                    <span className={`shrink-0 text-[11px] tabular-nums ${late ? 'font-semibold text-urgent' : 'text-text-muted'}`}>
                       {late
-                        ? `Waiting ${formatRelative(now - waitingMs(conversation, now))}`
+                        ? `Wait ${formatRelative(now - waitingMs(conversation, now))}`
                         : formatListTime(conversation.lastAt)}
                     </span>
                   </div>
@@ -116,23 +124,29 @@ export function ConversationList({
                     <p
                       className={`min-w-0 flex-1 truncate text-[13px] ${
                         conversation.customerTyping
-                          ? 'font-medium text-teal'
+                          ? 'font-medium text-action-dark'
                           : unread
-                            ? 'font-medium text-ink'
-                            : 'text-black/50'
+                            ? 'font-semibold text-ink'
+                            : 'text-text-muted'
                       }`}
                     >
                       {conversation.customerTyping ? 'typing…' : conversation.lastMessage}
                     </p>
-                    {conversation.pinned ? <Pin size={12} className="shrink-0 text-black/40" aria-label="Pinned" /> : null}
+                    {conversation.pinned ? <Pin size={12} className="shrink-0 text-text-muted" aria-label="Pinned" /> : null}
                     {unread ? (
-                      <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-teal px-1 text-[11px] font-semibold text-white">
+                      <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-action px-1.5 text-[11px] font-semibold text-white tabular-nums">
                         {conversation.unreadAdmin}
                       </span>
                     ) : attention ? (
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-coral" aria-label="Needs attention" />
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-urgent" aria-label="Needs attention" />
                     ) : null}
                   </div>
+                  <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-text-muted">
+                    <span>{stageLabel(conversation.leadStage)}</span>
+                    {quietHot ? (
+                      <span className="font-semibold text-warning">· Quiet hot lead</span>
+                    ) : null}
+                  </p>
                 </div>
               </button>
             )
