@@ -832,11 +832,63 @@ export function setLeadStage(conversationId: string, stage: LeadStage, restoredA
   const conversation = findConversation(conversationId)
   if (!conversation || conversation.leadStage === stage) return
   conversation.leadStage = stage
+  if (stage !== 'lost') conversation.lostReason = undefined
   conversation.stageUpdatedAt = restoredAt ?? Date.now()
   addHistory(
     conversation,
     restoredAt != null ? `Stage restored to ${stageLabel(stage)}` : `Stage set to ${stageLabel(stage)}`,
   )
+  emit()
+}
+
+export function setLostReason(conversationId: string, reason: string) {
+  const conversation = findConversation(conversationId)
+  if (!conversation || conversation.lostReason === reason) return
+  conversation.lostReason = reason
+  addHistory(conversation, `Lost reason: ${reason}`)
+  emit()
+}
+
+/** A lead from a call or a visit: it has no website chat behind it. */
+export function addManualLead(input: {
+  name: string
+  phone: string
+  email: string
+  source: string
+  value?: number
+  note: string
+}) {
+  const { id } = createConversation(
+    uid('manual'),
+    input.name,
+    { visitorPhone: input.phone, visitorEmail: input.email },
+    'en',
+    emptyPageContext(),
+  )
+  const conversation = findConversation(id)
+  if (!conversation) return
+  Object.assign(conversation, {
+    handler: 'human',
+    agentName: state.agentName,
+    assignedTo: state.agentName,
+    source: input.source,
+    estimatedValue: input.value,
+    summary: input.note.trim() || `Added by hand from: ${input.source}.`,
+    suggestedReplies: [],
+    lastMessage: 'Added by the team',
+    leadCaptured: true,
+  })
+  conversation.history = [{ id: uid('h'), text: `Lead added by ${state.agentName} (${input.source})`, createdAt: Date.now() }]
+  state.messages[id] = [
+    {
+      id: uid('m'),
+      conversationId: id,
+      role: 'system',
+      text: 'Added by the team. There is no website chat for this lead.',
+      createdAt: Date.now(),
+      status: 'delivered',
+    },
+  ]
   emit()
 }
 

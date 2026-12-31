@@ -6,6 +6,7 @@ import { stageLabel } from '../lib/format'
 import { updatePrefs, usePrefs } from '../mock/prefs'
 import { addTeammate, removeTeammate, resetDemo, setAgentName, updateConfig } from '../mock/store'
 import type { Conversation } from '../types'
+import { PageShell } from './ui'
 
 const inputClass =
   'min-h-[44px] rounded-xl border border-line bg-surface-muted px-3 py-2 text-sm text-ink outline-none focus:border-action'
@@ -53,10 +54,8 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto p-6">
-      <div className="mx-auto max-w-2xl space-y-4">
-        <h1 className="font-display text-3xl">Settings</h1>
-
+    <PageShell title="Settings" subtitle="Your profile, chat rules, alerts, team, and data.">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card title="Profile and availability">
           <Row label="Your name" hint="Customers see this when you join a chat.">
             <input
@@ -191,14 +190,14 @@ export function SettingsPage() {
           </div>
         </Card>
       </div>
-    </div>
+    </PageShell>
   )
 }
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="space-y-4 rounded-3xl border border-line bg-surface p-5 shadow-sm">
-      <h2 className="font-semibold text-ink">{title}</h2>
+    <section className="rem-pane space-y-4 p-5">
+      <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
       {children}
     </section>
   )
@@ -206,8 +205,8 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
+    <div className="flex items-center justify-between gap-3">
+      <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-ink">{label}</p>
         {hint ? <p className="text-xs text-text-muted">{hint}</p> : null}
       </div>

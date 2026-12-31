@@ -150,6 +150,7 @@ export interface Conversation {
   pinned?: boolean
   visit?: SiteVisit | null
   stageUpdatedAt?: number
+  lostReason?: string
   estimatedValue?: number
   briefOverrides?: {
     area?: string

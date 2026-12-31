@@ -6,6 +6,7 @@ import { formatDuration, initials, messagePreview } from '../lib/format'
 import { sendInvite, useVisitors, type Presence } from '../mock/presence'
 import { startSimulatedVisitor } from '../mock/simulator'
 import { inviteVisitor, takeOver } from '../mock/store'
+import { PageShell, primaryButton, StatTile, TileRow } from './ui'
 
 export function LivePage() {
   const { conversations, messages, agentName } = useSupportState()
@@ -27,26 +28,25 @@ export function LivePage() {
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl">Live</h1>
-          <p className="mt-1 text-sm text-text-muted tabular-nums">
-            {visitors.length} on the website · {live.length} active chats · {typing} typing right now
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void startSimulatedVisitor()}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-action px-5 text-sm font-semibold text-white hover:bg-action-dark"
-        >
-          <Play size={14} /> Simulate a visitor
+    <PageShell
+      title="Live"
+      subtitle="Who is on the website and what they are saying, right now."
+      actions={
+        <button type="button" onClick={() => void startSimulatedVisitor()} className={primaryButton}>
+          <Play size={14} aria-hidden="true" /> Simulate a visitor
         </button>
-      </div>
+      }
+    >
+      <TileRow label="Live summary">
+        <StatTile tone="mint" label="On the website" value={visitors.length} />
+        <StatTile tone="sky" label="Active chats" value={live.length} />
+        <StatTile tone="lemon" label="Typing now" value={typing} />
+        <StatTile tone="coral" label="Handled by bot" value={live.filter((item) => item.handler === 'bot').length} />
+      </TileRow>
 
-      <h2 className="mt-6 font-semibold text-ink">Visitors on your website</h2>
+      <h2 className="font-semibold text-ink">Visitors on your website</h2>
       {visitors.length === 0 ? (
-        <p className="mt-2 rounded-2xl border border-line bg-surface p-5 text-sm text-text-muted">
+        <p className="rem-pane p-5 text-sm text-text-muted">
           Nobody is on the website right now.{' '}
           <Link to="/" target="_blank" className="font-semibold text-action-dark underline">
             Open the website
@@ -56,7 +56,7 @@ export function LivePage() {
       ) : (
         <div className="mt-2 grid gap-3 lg:grid-cols-2">
           {visitors.map((visitor) => (
-            <article key={visitor.id} className="rounded-2xl border border-line bg-surface p-4 shadow-sm">
+            <article key={visitor.id} className="rem-pane p-4">
               <div className="flex items-center gap-3">
                 <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-action/15 text-sm font-semibold text-action-dark">
                   {initials(visitor.name)}
@@ -100,11 +100,11 @@ export function LivePage() {
         </div>
       )}
 
-      <h2 className="mt-8 font-semibold text-ink">Live conversations</h2>
+      <h2 className="font-semibold text-ink">Live conversations</h2>
       {live.length === 0 ? <p className="mt-2 text-sm text-text-muted">No active chats in the last hour.</p> : null}
       <div className="mt-2 grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
         {live.map((conversation) => (
-          <article key={conversation.id} className="flex flex-col rounded-2xl border border-line bg-surface p-4 shadow-sm">
+          <article key={conversation.id} className="rem-pane flex flex-col p-4">
             <div className="flex items-center justify-between gap-2">
               <p className="truncate text-sm font-semibold text-ink">{conversation.visitorName}</p>
               <span className="shrink-0 rounded-full bg-action/10 px-2.5 py-0.5 text-[11px] font-semibold text-action-dark">
@@ -149,6 +149,6 @@ export function LivePage() {
           </article>
         ))}
       </div>
-    </div>
+    </PageShell>
   )
 }

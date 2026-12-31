@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { addCannedReply, deleteCannedReply, updateConfig } from '../mock/store'
 import { useSupportState } from '../hooks/useSupport'
+import { PageShell } from './ui'
 
 const fieldClass =
   'mt-2 min-h-[44px] w-full rounded-xl border border-line bg-surface-muted px-3 py-2 text-sm font-normal text-ink outline-none focus:border-action'
@@ -20,13 +21,10 @@ export function CustomizerPage() {
   }
 
   return (
-    <div className="grid min-h-0 flex-1 gap-6 overflow-auto p-6 lg:grid-cols-[1fr_320px]">
-      <section>
-        <h1 className="font-display text-3xl">Widget customizer</h1>
-        <p className="mt-1 text-sm text-text-muted">
-          Change the look of the website chat. The demo site updates immediately.
-        </p>
-        <div className="mt-6 space-y-4 rounded-3xl border border-line bg-surface p-5 shadow-sm">
+    <PageShell title="Widget" subtitle="Change the look of the website chat. The demo site updates immediately.">
+    <div className="grid items-start gap-4 lg:grid-cols-[1fr_340px]">
+      <section className="space-y-4">
+        <div className="rem-pane space-y-4 p-5">
           <Field
             label="Company name"
             value={config.companyName}
@@ -63,7 +61,7 @@ export function CustomizerPage() {
             </select>
           </label>
         </div>
-        <div className="mt-6 space-y-4 rounded-3xl border border-line bg-surface p-5 shadow-sm">
+        <div className="rem-pane space-y-4 p-5">
           <h2 className="font-semibold text-ink">Canned replies</h2>
           <p className="text-sm text-text-muted">Templates the team can insert with one click.</p>
           <form
@@ -155,6 +153,7 @@ export function CustomizerPage() {
         </div>
       </aside>
     </div>
+    </PageShell>
   )
 }
 
