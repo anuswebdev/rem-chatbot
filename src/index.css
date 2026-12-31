@@ -502,7 +502,6 @@ select {
   }
 }
 
-<<<<<<< HEAD
 /* Human-request alert: keeps shaking until the chat is taken over. */
 .rem-shake {
   animation: rem-shake 1.4s ease-in-out infinite;
@@ -518,7 +517,8 @@ select {
 }
 @keyframes rem-glow {
   50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.3); }
-=======
+}
+
 /* Attention-grabbing bell ringing animation for urgent admin notifications */
 .rem-bell-shaking {
   transform-origin: 50% 4px;
@@ -553,5 +553,4 @@ select {
 @keyframes rem-bell-pulse {
   0% { transform: scale(0.88); opacity: 0.85; }
   75%, 100% { transform: scale(1.38); opacity: 0; }
->>>>>>> b7575df0991066f4ab5e2a7862f23641b1c777a1
 }

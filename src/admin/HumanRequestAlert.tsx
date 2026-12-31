@@ -8,9 +8,7 @@ import { beep, desktopNotice } from './notify'
 
 /** Stays on every admin page until a team member takes over the chat. */
 export function HumanRequestAlert() {
-  const { conversations, messages } = useSupportState()
-  const asked = (id: string, fallback: string) =>
-    messages[id]?.filter((message) => message.role === "customer").at(-1)?.text || fallback
+  const { conversations } = useSupportState()
   const prefs = usePrefs()
   const navigate = useNavigate()
   const waiting = conversations.filter(
@@ -23,7 +21,7 @@ export function HumanRequestAlert() {
     const current = new Set(ids ? ids.split(',') : [])
     for (const item of waiting) {
       if (!announced.current.has(item.id)) {
-        desktopNotice(prefs, `${item.visitorName} wants to talk to a person`, asked(item.id, item.lastMessage))
+        desktopNotice(prefs, `${item.visitorName} wants to talk to a person`, item.escalationQuery || item.lastMessage)
       }
     }
     announced.current = current
@@ -55,7 +53,7 @@ export function HumanRequestAlert() {
           <Link to={`/admin?chat=${item.id}`} className="mt-1.5 block truncate font-display text-lg font-semibold text-ink hover:underline">
             {item.visitorName}
           </Link>
-          <p className="line-clamp-2 text-sm text-text-muted">{asked(item.id, item.lastMessage)}</p>
+          <p className="line-clamp-2 text-sm text-text-muted">{item.escalationQuery || item.lastMessage}</p>
           <button
             type="button"
             onClick={() => {
@@ -66,6 +64,12 @@ export function HumanRequestAlert() {
           >
             <Hand size={16} aria-hidden="true" /> Take over chat
           </button>
+          <Link
+            to={`/admin?chat=${item.id}&details=1`}
+            className="mt-2 flex min-h-[36px] items-center justify-center rounded-full border border-line text-xs font-semibold text-ink hover:bg-surface-muted"
+          >
+            Open chat
+          </Link>
         </div>
       ))}
     </div>
