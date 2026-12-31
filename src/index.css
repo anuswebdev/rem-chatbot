@@ -502,6 +502,23 @@ select {
   }
 }
 
+/* Human-request alert: keeps shaking until the chat is taken over. */
+.rem-shake {
+  animation: rem-shake 1.4s ease-in-out infinite;
+  box-shadow: 0 18px 40px -12px rgba(153, 27, 27, 0.45);
+}
+@keyframes rem-shake {
+  0%, 55%, 100% { transform: translateX(0) rotate(0); }
+  5%, 25%, 45% { transform: translateX(-7px) rotate(-1.2deg); }
+  15%, 35% { transform: translateX(7px) rotate(1.2deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rem-shake { animation: rem-glow 1.6s ease-in-out infinite; }
+}
+@keyframes rem-glow {
+  50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.3); }
+}
+
 /* Attention-grabbing bell ringing animation for urgent admin notifications */
 .rem-bell-shaking {
   transform-origin: 50% 4px;
