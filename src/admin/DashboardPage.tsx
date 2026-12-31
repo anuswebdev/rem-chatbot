@@ -245,7 +245,7 @@ export function DashboardPage() {
         {/* Header Row */}
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-4">
-            <RiseTitle text="Stats" />
+            <RiseTitle text="Dashboard" />
             <div
               className="inline-flex h-9 items-center gap-2 rounded-full bg-[#bce8d7] pl-3 pr-3.5 text-xs font-semibold text-[#052844] shadow-sm"
               title="Live website visitors right now"

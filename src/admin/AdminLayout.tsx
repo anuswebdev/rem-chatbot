@@ -19,44 +19,24 @@ import { useSupportState } from '../hooks/useSupport'
 import { REM_LOGO } from '../lib/brand'
 import { followUpGroup } from '../lib/followUp'
 import { initials } from '../lib/format'
-import { updatePrefs, usePrefs, type AdminPrefs } from '../mock/prefs'
+import { updatePrefs, usePrefs } from '../mock/prefs'
 import { useVisitors } from '../mock/presence'
 import { CommandPalette } from './CommandPalette'
+import { HumanRequestAlert } from './HumanRequestAlert'
+import { notify } from './notify'
 
 const NAV = [
+  { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/admin', label: 'Inbox', icon: MessageCircle },
   { to: '/admin/today', label: 'Today', icon: CalendarCheck },
   { to: '/admin/leads', label: 'Leads', icon: Users },
   { to: '/admin/live', label: 'Live', icon: Radio },
   { to: '/admin/pipeline', label: 'Pipeline', icon: Columns3 },
-  { to: '/admin/dashboard', label: 'Stats', icon: LayoutDashboard },
   { to: '/admin/customize', label: 'Widget', icon: Palette },
   { to: '/admin/settings', label: 'Settings', icon: Settings },
 ]
 
 const railButton = 'grid h-11 w-11 place-items-center rounded-xl text-white/80 hover:bg-white/10 hover:text-white'
-
-function notify(prefs: AdminPrefs, title: string, body: string) {
-  if (prefs.sound) {
-    try {
-      const audio = new AudioContext()
-      const oscillator = audio.createOscillator()
-      const gain = audio.createGain()
-      oscillator.frequency.value = 880
-      gain.gain.value = 0.04
-      oscillator.connect(gain)
-      gain.connect(audio.destination)
-      oscillator.onended = () => void audio.close()
-      oscillator.start()
-      oscillator.stop(audio.currentTime + 0.12)
-    } catch {
-      // Browsers can block audio until the page has been clicked.
-    }
-  }
-  if (prefs.desktop && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-    new Notification(title, { body })
-  }
-}
 
 export function AdminLayout() {
   const { conversations, agentName, config } = useSupportState()
@@ -197,6 +177,7 @@ export function AdminLayout() {
         </header>
         <Outlet />
       </div>
+      <HumanRequestAlert />
       {palette ? <CommandPalette onClose={() => setPalette(false)} /> : null}
     </div>
   )

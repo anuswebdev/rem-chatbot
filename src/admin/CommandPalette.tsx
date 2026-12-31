@@ -12,12 +12,12 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const [index, setIndex] = useState(0)
 
   const pages = [
+    ['Dashboard', '/admin/dashboard'],
     ['Inbox', '/admin'],
     ['Today', '/admin/today'],
     ['Leads', '/admin/leads'],
     ['Live visitors', '/admin/live'],
     ['Pipeline', '/admin/pipeline'],
-    ['Dashboard', '/admin/dashboard'],
     ['Widget customizer', '/admin/customize'],
     ['Settings', '/admin/settings'],
   ]

@@ -397,6 +397,10 @@ export function sendCustomerMessage(conversationId: string, text: string, option
     attachments,
     replyTo: options.replyTo,
   })
+  if (conversation.handler === 'bot' && classify(trimmed).attention === 'human_requested') {
+    conversation.needsAttention = true
+    conversation.attentionReason = 'human_requested'
+  }
   emit()
 
   if (conversation.handler === 'human') {
@@ -524,7 +528,8 @@ async function runBot(conversationId: string, text: string) {
       if (plan.nextScore) live.leadScore = plan.nextScore
       if (plan.attention) {
         live.needsAttention = true
-        live.attentionReason = plan.attention
+        // A pending request for a person stays until someone takes over.
+        if (live.attentionReason !== 'human_requested') live.attentionReason = plan.attention
       }
       touchConversation(live, plan.reply)
       if (plan.intent === 'visit' || plan.intent === 'pricing') {
@@ -1002,7 +1007,7 @@ export function bookVisit(conversationId: string, propertyId: string, slot: stri
   conversation.leadStage = conversation.leadStage === 'won' ? 'won' : 'qualified'
   conversation.leadScore = 'hot'
   conversation.needsAttention = true
-  conversation.attentionReason = 'ready_to_buy'
+  if (conversation.attentionReason !== 'human_requested') conversation.attentionReason = 'ready_to_buy'
   conversation.unreadAdmin += 1
   addHistory(conversation, `Site visit requested: ${property.title}, ${slot}`)
   pushMessage({
