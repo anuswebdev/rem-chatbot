@@ -14,6 +14,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const pages = [
     ['Inbox', '/admin'],
     ['Today', '/admin/today'],
+    ['Leads', '/admin/leads'],
     ['Live visitors', '/admin/live'],
     ['Pipeline', '/admin/pipeline'],
     ['Dashboard', '/admin/dashboard'],

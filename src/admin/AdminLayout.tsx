@@ -11,6 +11,7 @@ import {
   Radio,
   Search,
   Settings,
+  Users,
   Sun,
 } from 'lucide-react'
 import { useNow } from '../hooks/useNow'
@@ -25,6 +26,7 @@ import { CommandPalette } from './CommandPalette'
 const NAV = [
   { to: '/admin', label: 'Inbox', icon: MessageCircle },
   { to: '/admin/today', label: 'Today', icon: CalendarCheck },
+  { to: '/admin/leads', label: 'Leads', icon: Users },
   { to: '/admin/live', label: 'Live', icon: Radio },
   { to: '/admin/pipeline', label: 'Pipeline', icon: Columns3 },
   { to: '/admin/dashboard', label: 'Stats', icon: LayoutDashboard },

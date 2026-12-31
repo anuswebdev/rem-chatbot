@@ -250,6 +250,7 @@ export function createSeedState(): SupportState {
       needsAttention: false,
       attentionReason: null,
       leadStage: 'lost',
+      lostReason: 'Renting for now',
       leadScore: 'cold',
       summary: 'Bilal compared homes in Business Bay and decided to keep renting for now.',
       suggestedReplies: ['Understood. I can check back in a few months if that helps.'],

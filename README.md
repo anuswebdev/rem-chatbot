@@ -48,6 +48,7 @@ The widget uses Shadow DOM so host-page CSS and widget CSS do not clash.
 - `/` REM property website
 - `/admin` inbox, takeover, lead panel
 - `/admin/today` follow-ups that are overdue, due today, upcoming, or missing
+- `/admin/leads` all leads: search, filters, bulk actions, add a lead by hand
 - `/admin/dashboard` pipeline and chat stats
 - `/admin/customize` colors, greeting, and install snippet
 

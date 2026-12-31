@@ -4,6 +4,7 @@ import { AdminLayout } from './admin/AdminLayout'
 import { CustomizerPage } from './admin/CustomizerPage'
 import { DashboardPage } from './admin/DashboardPage'
 import { InboxPage } from './admin/InboxPage'
+import { LeadsPage } from './admin/LeadsPage'
 import { LivePage } from './admin/LivePage'
 import { PipelinePage } from './admin/PipelinePage'
 import { SettingsPage } from './admin/SettingsPage'
@@ -18,6 +19,7 @@ export default function App() {
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<InboxPage />} />
           <Route path="today" element={<TodayPage />} />
+          <Route path="leads" element={<LeadsPage />} />
           <Route path="live" element={<LivePage />} />
           <Route path="pipeline" element={<PipelinePage />} />
           <Route path="settings" element={<SettingsPage />} />

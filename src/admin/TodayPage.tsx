@@ -15,7 +15,8 @@ import { attentionLabel, formatWait, initials, stageLabel } from '../lib/format'
 import { formatPrice } from '../lib/properties'
 import { completeFollowUp, needsAttentionNow, setFollowUp, waitingMs } from '../mock/store'
 import type { Conversation, Message } from '../types'
-import { Count, Land, RiseTitle } from './motionPrimitives'
+import { Count, Land } from './motionPrimitives'
+import { PageShell, StatTile, TileRow } from './ui'
 
 const fmtAed = (n: number) => formatPrice(Math.round(n))
 const fmtInt = (n: number) => String(Math.round(n))
@@ -62,17 +63,15 @@ export function TodayPage() {
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto p-4 md:p-6">
-      <div className="mx-auto max-w-4xl">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <RiseTitle text="Today" />
-            <p className="mt-1 text-sm text-text-muted tabular-nums">
-              {overdueLeads.length + laterLeads.length === 0
-                ? 'No follow-ups left for today.'
-                : `${overdueLeads.length} overdue · ${laterLeads.length} later today`}
-            </p>
-          </div>
+    <PageShell
+      narrow
+      title="Today"
+      subtitle={
+        overdueLeads.length + laterLeads.length === 0
+          ? 'No follow-ups left for today.'
+          : `${overdueLeads.length} overdue · ${laterLeads.length} later today`
+      }
+      actions={
           <div
             className="flex rounded-full border border-line bg-surface-muted p-1 text-xs font-semibold"
             role="group"
@@ -99,15 +98,14 @@ export function TodayPage() {
               </button>
             ))}
           </div>
-        </div>
-
-        {/* Clean daily focus strip */}
-        <Land i={0} label="Today summary" className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <FocusStat label="Overdue" value={overdueLeads.length} format={fmtInt} urgent={overdueLeads.length > 0} delay={0.05} />
-          <FocusStat label="Due today" value={laterLeads.length} format={fmtInt} delay={0.1} />
-          <FocusStat label="Quiet hot leads" value={quietHotCount} format={fmtInt} delay={0.15} />
-          <FocusStat label="Overdue value" value={atRiskValue} format={fmtAed} delay={0.2} />
-        </Land>
+      }
+    >
+      <TileRow label="Today summary">
+        <StatTile tone="coral" label="Overdue" value={overdueLeads.length} hint="Contact these first" />
+        <StatTile tone="sky" label="Due today" value={laterLeads.length} />
+        <StatTile tone="lemon" label="Quiet hot leads" value={quietHotCount} />
+        <StatTile tone="mint" label="Overdue value" value={atRiskValue} format={fmtAed} />
+      </TileRow>
 
         <div role="status">
           <AnimatePresence>
@@ -148,7 +146,7 @@ export function TodayPage() {
         {GROUPS.map((group, gi) => {
           const items = inGroup(group.id)
           return (
-            <Land key={group.id} i={gi + 1} className="mt-6" label={group.title}>
+            <Land key={group.id} i={gi + 1} className="" label={group.title}>
               <h2 className={`font-semibold ${group.id === 'overdue' && items.length ? 'text-urgent' : 'text-ink'}`}>
                 {group.title}{' '}
                 <span className="font-normal text-text-muted tabular-nums">
@@ -158,7 +156,7 @@ export function TodayPage() {
               {items.length === 0 ? (
                 <p className="mt-1 text-sm text-text-muted">{group.empty}</p>
               ) : (
-                <ul className="mt-2 divide-y divide-line rounded-2xl border border-line bg-surface shadow-sm">
+                <ul className="rem-pane mt-2 divide-y divide-line">
                   {items.map((lead) => (
                     <LeadRow
                       key={lead.id}
@@ -173,33 +171,10 @@ export function TodayPage() {
             </Land>
           )
         })}
-      </div>
-    </div>
+    </PageShell>
   )
 }
 
-function FocusStat({
-  label,
-  value,
-  format,
-  urgent,
-  delay = 0,
-}: {
-  label: string
-  value: number
-  format: (n: number) => string
-  urgent?: boolean
-  delay?: number
-}) {
-  return (
-    <div className="rounded-2xl border border-line bg-surface px-4 py-3 shadow-sm">
-      <p className="text-xs text-text-muted">{label}</p>
-      <p className={`mt-1 font-display text-2xl font-semibold tabular-nums ${urgent ? 'text-urgent' : 'text-ink'}`}>
-        <Count value={value} format={format} duration={0.85} delay={delay} />
-      </p>
-    </div>
-  )
-}
 
 function LeadRow({
   lead,
