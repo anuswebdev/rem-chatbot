@@ -159,6 +159,8 @@ export interface Conversation {
     type?: string
     timeline?: string
   }
+  escalationStep?: 'none' | 'collecting_query' | 'requested'
+  escalationQuery?: string
 }
 
 export interface SiteVisit {

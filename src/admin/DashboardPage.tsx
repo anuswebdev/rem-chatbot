@@ -17,7 +17,8 @@ import { formatDuration, stageLabel } from '../lib/format'
 import { formatPrice } from '../lib/properties'
 import { useVisitors } from '../mock/presence'
 import { needsAttentionNow } from '../mock/store'
-import { CALM, EXPO, IN_OUT, useElementSize } from './motion'
+import { EXPO, CALM, IN_OUT, useElementSize } from './motion'
+import { NotificationBell } from './NotificationBell'
 import {
   Count,
   Delta,
@@ -256,10 +257,13 @@ export function DashboardPage() {
             </div>
           </div>
 
-          <p className="hidden items-center gap-1.5 text-xs text-text-muted xl:inline-flex">
-            <Clock size={14} aria-hidden="true" />
-            Live CRM snapshot · demo trends scaled locally
-          </p>
+          <div className="flex items-center gap-3">
+            <p className="hidden items-center gap-1.5 text-xs text-text-muted xl:inline-flex">
+              <Clock size={14} aria-hidden="true" />
+              Live CRM snapshot · demo trends scaled locally
+            </p>
+            <NotificationBell variant="dashboard" />
+          </div>
         </header>
 
         {/* Controls Bar */}

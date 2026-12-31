@@ -360,6 +360,8 @@ export function ChatWidget() {
 
           {conversation?.handler === 'human' ? (
             <div className="lw-banner">{copy.teammateBanner(conversation.agentName ?? 'A teammate')}</div>
+          ) : conversation?.escalationStep === 'requested' ? (
+            <div className="lw-banner">{copy.requestSentBanner}</div>
           ) : null}
           {!officeOpen ? <div className="lw-banner">{copy.offline}</div> : null}
           {dragging ? <div className="lw-banner">{copy.dropFile}</div> : null}
@@ -539,13 +541,21 @@ export function ChatWidget() {
                 </AnimatePresence>
               </div>
               {conversation?.handler !== 'human' ? (
-                <button
-                  className="lw-footer-link"
-                  type="button"
-                  onClick={() => activeConversationId && requestHuman(activeConversationId)}
-                >
-                  {copy.talkHuman}
-                </button>
+                conversation?.escalationStep === 'requested' ? (
+                  <p className="lw-footer-link" style={{ cursor: 'default', opacity: 0.85, fontSize: 12 }}>
+                    {copy.humanRequestSent}
+                  </p>
+                ) : (
+                  <button
+                    className="lw-footer-link"
+                    type="button"
+                    onClick={() => activeConversationId && requestHuman(activeConversationId)}
+                  >
+                    {conversation?.escalationStep === 'collecting_query'
+                      ? copy.sendToAdminNow
+                      : copy.talkHuman}
+                  </button>
+                )
               ) : null}
               {replyTo ? (
                 <div className="lw-replybar">

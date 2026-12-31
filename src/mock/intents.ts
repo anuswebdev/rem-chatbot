@@ -162,7 +162,7 @@ const GENERAL: IntentPlan = {
 export function classify(text: string): IntentPlan {
   const value = text.toLowerCase()
   if (
-    /(human|person|agent|someone|representative|talk to|real person|team member|شخص|انسان|ٹیم)/.test(
+    /(human|person|agent|admin|someone|representative|talk to|speak to|speak with|talk with|real person|team member|live chat|insaan|insan|شخص|انسان|ٹیم|ایڈمن)/.test(
       value,
     )
   ) {
@@ -283,4 +283,133 @@ export function stepsFromLabels(labels: string[]): BotStep[] {
     label,
     status: index === 0 ? 'active' : 'waiting',
   }))
+}
+
+export function isStillWantHuman(text: string): boolean {
+  const value = text.toLowerCase().trim()
+  return /(still|admin|human|person|agent|connect me|transfer|not solved|didn't help|did not help|doesn't help|does not help|no thanks|nope|^no\b|^nahi\b|^nahin\b|abhi bhi|kisi se baat|baat karni|insaan|insan|ایڈمن|نہیں|شخص|انسان|ابھی بھی)/.test(
+    value,
+  )
+}
+
+export function isProblemSolved(text: string): boolean {
+  const value = text.toLowerCase().trim()
+  return /(solved|that helped|got it|all good|thank you|thanks|^yes\b|no need|never mind|shukriya|theek hai|ho gaya|مسئلہ حل|شکریہ|ٹھیک ہے)/.test(
+    value,
+  )
+}
+
+export function askQueryPlan(lang: WidgetLang): IntentPlan {
+  if (lang === 'ur') {
+    return {
+      intent: 'human',
+      steps: [
+        'آپ کی درخواست سمجھ رہے ہیں',
+        'تفصیل اکٹھی کرنے کی تیاری کر رہے ہیں',
+        'جواب لکھ رہے ہیں',
+      ],
+      reply:
+        'جی بالکل، میں آپ کو ہماری ٹیم سے ملا سکتا ہوں۔ درخواست بھیجنے سے پہلے براہِ کرم اپنا سوال یا ضرورت بتا دیں (مثلاً علاقہ، بجٹ، وزٹ یا کوئی مسئلہ)۔ ممکن ہے میں خود فوراً مدد کر دوں، ورنہ آپ کی پوری تفصیل ایڈمن کو بھیج دوں گا۔',
+      summaryHint: 'کسی شخص سے بات کرنے کی درخواست کی؛ اسسٹنٹ پہلے سوال پوچھ رہا ہے۔',
+      suggestedReplies: [
+        'آپ کا سوال موصول ہو گیا ہے، میں ابھی دیکھ لیتی ہوں۔',
+        'میں تفصیل دیکھ رہی ہوں، جلد جواب دیتی ہوں۔',
+      ],
+      nextStage: 'contacted',
+    }
+  }
+  return {
+    intent: 'human',
+    steps: [
+      'Understanding your request',
+      'Preparing to capture your query',
+      'Writing a reply',
+    ],
+    reply:
+      "Sure, I can connect you with our team. Before I send the request to an admin, could you share your question or what you need help with (for example: area, budget, visit, or a specific issue)? I may be able to solve it right away — otherwise I'll pass your details straight to our team.",
+    summaryHint: 'Asked for a human; bot is collecting their query first.',
+    suggestedReplies: [
+      'Hi, I am happy to jump in and help with your question.',
+      'I have your details here and am ready to assist.',
+    ],
+    nextStage: 'contacted',
+  }
+}
+
+export function resolvedAfterQueryPlan(lang: WidgetLang): IntentPlan {
+  if (lang === 'ur') {
+    return {
+      intent: 'general',
+      steps: ['آپ کا پیغام سمجھ رہے ہیں', 'جواب لکھ رہے ہیں'],
+      reply:
+        'خوشی ہوئی کہ میں مدد کر سکا! اگر مزید کوئی سوال ہو یا آپ پھر بھی ٹیم سے بات کرنا چاہیں تو بے جھجھک بتا دیں۔',
+      summaryHint: 'اسسٹنٹ نے کسٹمر کا سوال حل کر دیا۔',
+      suggestedReplies: [
+        'اگر مزید مدد چاہیے تو میں حاضر ہوں۔',
+      ],
+    }
+  }
+  return {
+    intent: 'general',
+    steps: ['Reading your reply', 'Writing a reply'],
+    reply:
+      "Glad I could help! If anything else comes up or you'd still like to speak with a team member, just let me know.",
+    summaryHint: 'Bot resolved the customer query without needing escalation.',
+    suggestedReplies: [
+      'Let me know if you need anything else.',
+    ],
+  }
+}
+
+export function escalateToAdminPlan(lang: WidgetLang, query: string): IntentPlan {
+  const shortQuery = query.trim().length > 140 ? `${query.trim().slice(0, 140)}…` : query.trim()
+  if (lang === 'ur') {
+    return {
+      intent: 'human',
+      steps: [
+        'آپ کا سوال جانچ رہے ہیں',
+        'تفصیل ایڈمن کے لیے تیار کر رہے ہیں',
+        'ایڈمن کو نوٹیفکیشن بھیج رہے ہیں',
+        'جواب لکھ رہے ہیں',
+      ],
+      reply:
+        'میں یہ سوال خود مکمل طور پر حل نہیں کر سکا، اس لیے میں نے آپ کی تفصیل کے ساتھ ایڈمن کو درخواست بھیج دی ہے۔ ہماری ٹیم کا ایک فرد جلد اس چیٹ میں شامل ہو کر بات سنبھال لے گا۔',
+      summaryHint: shortQuery
+        ? `ایڈمن کی مدد درکار — سوال: "${shortQuery}"`
+        : 'کسٹمر نے ایڈمن/ٹیم کے فرد سے بات کرنے کی درخواست کی۔',
+      suggestedReplies: [
+        'السلام علیکم، میں سارہ ہوں۔ میں نے آپ کا سوال دیکھ لیا ہے، ابھی مدد کرتی ہوں۔',
+        'انتظار کا شکریہ۔ پوری چیٹ میرے سامنے ہے۔',
+      ],
+      nextStage: 'contacted',
+      attention: 'human_requested',
+    }
+  }
+  return {
+    intent: 'human',
+    steps: [
+      'Checking your query',
+      'Packaging details for the team',
+      'Sending alert to admin',
+      'Writing a reply',
+    ],
+    reply:
+      "I couldn't fully resolve that on my own, so I've sent a request to our admin with your query. A human teammate will join this chat and take over shortly.",
+    summaryHint: shortQuery
+      ? `Human requested — query: "${shortQuery}"`
+      : 'Customer asked to speak with an admin.',
+    suggestedReplies: [
+      'Hi, this is Sara from the REM team. I read your question and am here to help.',
+      'Thanks for waiting — I have your full query in front of me.',
+      'Would you like to continue here, or should I give you a quick call?',
+    ],
+    nextStage: 'contacted',
+    attention: 'human_requested',
+  }
+}
+
+export function stillNeedAdminSuffix(lang: WidgetLang): string {
+  return lang === 'ur'
+    ? '\n\nکیا اس سے آپ کا سوال حل ہو گیا؟ اگر نہیں، تو بتا دیں — میں فوراً ایڈمن کو درخواست بھیج دوں گا۔'
+    : "\n\nDid that answer your question? If not, just let me know and I'll send a request to our admin to join right away."
 }

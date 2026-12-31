@@ -16,7 +16,17 @@ import type {
   WidgetConfig,
   WidgetLang,
 } from '../types'
-import { classify, localizePlan, stepsFromLabels } from './intents'
+import {
+  askQueryPlan,
+  classify,
+  escalateToAdminPlan,
+  isProblemSolved,
+  isStillWantHuman,
+  localizePlan,
+  resolvedAfterQueryPlan,
+  stepsFromLabels,
+  stillNeedAdminSuffix,
+} from './intents'
 import { createSeedState, defaultCannedReplies, defaultConfig } from './seed'
 
 const STORAGE_KEY = 'rem-support-v5'
@@ -223,6 +233,9 @@ function normalizeConversation(conversation: Conversation): Conversation {
     tags: conversation.tags ?? [],
     assignedTo: conversation.assignedTo ?? null,
     stageUpdatedAt: conversation.stageUpdatedAt ?? conversation.history.at(-1)?.createdAt ?? conversation.lastAt,
+    escalationStep:
+      conversation.escalationStep ??
+      (conversation.attentionReason === 'human_requested' && conversation.handler === 'bot' ? 'requested' : 'none'),
   }
 }
 
@@ -439,12 +452,73 @@ async function runBot(conversationId: string, text: string) {
   controllers.set(conversationId, controller)
 
   const intent = classify(text)
-  const urgent = intent.attention === 'human_requested' || intent.attention === 'upset'
-  const match = urgent || intent.intent === 'process' ? null : matchFromText(text)
-  const plan = match ? propertyPlan(match, conversation.language) : localizePlan(intent, conversation.language)
-  const properties = match?.map((item) => item.property.id)
-  if (intent.attention === 'human_requested' && state.config.availability === 'away') {
-    plan.reply = state.config.awayMessage
+  const currentStep = conversation.escalationStep ?? 'none'
+  let plan: ReturnType<typeof localizePlan>
+  let properties: string[] | undefined
+  let nextEscalationStep: 'none' | 'collecting_query' | 'requested' = currentStep
+  let nextEscalationQuery: string | undefined = conversation.escalationQuery
+  let justEscalated = false
+
+  if (currentStep === 'collecting_query') {
+    if (isProblemSolved(text)) {
+      plan = resolvedAfterQueryPlan(conversation.language)
+      nextEscalationStep = 'none'
+    } else if (isStillWantHuman(text) || intent.intent === 'human') {
+      const capturedQuery = conversation.escalationQuery?.trim() || (intent.intent === 'human' && !isStillWantHuman(text) ? text : '')
+      plan = escalateToAdminPlan(conversation.language, capturedQuery)
+      nextEscalationStep = 'requested'
+      nextEscalationQuery = capturedQuery || undefined
+      justEscalated = true
+    } else {
+      const match = intent.intent === 'process' ? null : matchFromText(text)
+      const canSolve = Boolean(match) || ['pricing', 'visit', 'process', 'hours'].includes(intent.intent)
+      if (canSolve) {
+        const base = match ? propertyPlan(match, conversation.language) : localizePlan(intent, conversation.language)
+        plan = {
+          ...base,
+          reply: `${base.reply}${stillNeedAdminSuffix(conversation.language)}`,
+        }
+        properties = match?.map((item) => item.property.id)
+        nextEscalationStep = 'collecting_query'
+        nextEscalationQuery = text.trim()
+      } else {
+        plan = escalateToAdminPlan(conversation.language, text)
+        nextEscalationStep = 'requested'
+        nextEscalationQuery = text.trim()
+        justEscalated = true
+      }
+    }
+  } else if (currentStep === 'requested' && intent.intent === 'human') {
+    plan = {
+      intent: 'human',
+      steps:
+        conversation.language === 'ur'
+          ? ['درخواست کی حالت چیک کر رہے ہیں', 'جواب لکھ رہے ہیں']
+          : ['Checking request status', 'Writing a reply'],
+      reply:
+        conversation.language === 'ur'
+          ? 'آپ کی درخواست پہلے ہی ایڈمن کو بھیج دی گئی ہے۔ ٹیم کا فرد جلد اس چیٹ میں شامل ہو جائے گا۔'
+          : 'Your request is already with our admin team. A human teammate will join and take over shortly.',
+      summaryHint: conversation.summary.replace(/^[^:]+:\s*/, '') || 'Waiting for a human teammate.',
+      suggestedReplies: conversation.suggestedReplies,
+      attention: 'human_requested',
+    }
+  } else if (intent.intent === 'human') {
+    // First collect the client's query before escalating to the admin.
+    plan = askQueryPlan(conversation.language)
+    nextEscalationStep = 'collecting_query'
+  } else {
+    const urgent = intent.attention === 'upset'
+    const match = urgent || intent.intent === 'process' ? null : matchFromText(text)
+    plan = match ? propertyPlan(match, conversation.language) : localizePlan(intent, conversation.language)
+    properties = match?.map((item) => item.property.id)
+  }
+
+  if (justEscalated && state.config.availability === 'away') {
+    plan = {
+      ...plan,
+      reply: `${plan.reply}\n\n${state.config.awayMessage}`,
+    }
   }
   conversation.botBusy = true
   state.botActivity[conversationId] = {
@@ -515,8 +589,9 @@ async function runBot(conversationId: string, text: string) {
     const live = findConversation(conversationId)
     if (live) {
       live.botBusy = false
-      live.waitingSince = null
       live.unreadCustomer += 1
+      live.escalationStep = nextEscalationStep
+      if (nextEscalationQuery !== undefined) live.escalationQuery = nextEscalationQuery
       live.summary = `${live.visitorName}: ${plan.summaryHint}`
       live.suggestedReplies = plan.suggestedReplies
       if (plan.nextStage && live.leadStage === 'new') live.leadStage = plan.nextStage
@@ -525,6 +600,29 @@ async function runBot(conversationId: string, text: string) {
       if (plan.attention) {
         live.needsAttention = true
         live.attentionReason = plan.attention
+      }
+      if (justEscalated) {
+        live.waitingSince = Date.now()
+        live.unreadAdmin += 1
+        pushMessage({
+          id: uid('m'),
+          conversationId,
+          role: 'system',
+          text:
+            live.language === 'ur'
+              ? 'ایڈمن کو نوٹیفکیشن بھیج دیا گیا ہے — ٹیم کا فرد جلد شامل ہوگا۔'
+              : 'Request sent to admin. Waiting for a team member to take over.',
+          createdAt: Date.now(),
+          status: 'delivered',
+        })
+        addHistory(
+          live,
+          nextEscalationQuery
+            ? `Requested human agent — query: "${nextEscalationQuery.slice(0, 120)}"`
+            : 'Requested human agent from website chat',
+        )
+      } else {
+        live.waitingSince = null
       }
       touchConversation(live, plan.reply)
       if (plan.intent === 'visit' || plan.intent === 'pricing') {
@@ -635,6 +733,8 @@ export function takeOver(conversationId: string) {
   conversation.botBusy = false
   conversation.needsAttention = false
   conversation.attentionReason = null
+  conversation.waitingSince = null
+  conversation.escalationStep = 'none'
   conversation.agentTyping = false
   state.botActivity[conversationId] = null
 
@@ -662,6 +762,7 @@ export function handBack(conversationId: string) {
   conversation.handler = 'bot'
   conversation.agentName = null
   conversation.agentTyping = false
+  conversation.escalationStep = 'none'
   pushMessage({
     id: uid('m'),
     conversationId,
@@ -677,10 +778,15 @@ export function handBack(conversationId: string) {
 
 export function requestHuman(conversationId: string) {
   const conversation = findConversation(conversationId)
+  if (!conversation || conversation.escalationStep === 'requested') return
   const text =
-    conversation?.language === 'ur'
-      ? 'میں کسی شخص سے بات کرنا چاہتا ہوں۔'
-      : 'I would like to talk to a person, please.'
+    conversation.escalationStep === 'collecting_query'
+      ? conversation.language === 'ur'
+        ? 'براہِ کرم ابھی ایڈمن سے ملا دیں۔'
+        : 'Please connect me with an admin now.'
+      : conversation.language === 'ur'
+        ? 'میں کسی شخص سے بات کرنا چاہتا ہوں۔'
+        : 'I would like to talk to a person, please.'
   sendCustomerMessage(conversationId, text)
 }
 
