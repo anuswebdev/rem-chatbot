@@ -1,7 +1,7 @@
 :host,
 .lw-root {
   all: initial;
-  font-family: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
 }
 
 .lw-root {
@@ -79,7 +79,7 @@
 }
 
 .lw-root.ur {
-  font-family: "Noto Nastaliq Urdu", "Poppins", ui-sans-serif, system-ui, sans-serif;
+  font-family: "Noto Nastaliq Urdu", "Inter", ui-sans-serif, system-ui, sans-serif;
   line-height: 2;
   letter-spacing: 0;
 }

@@ -48,7 +48,7 @@ export function DemoSite() {
       <main>
         <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 md:grid-cols-2 md:px-6 md:py-20">
           <div>
-            <h1 className="font-display text-5xl leading-[1.05] md:text-6xl">
+            <h1 className="font-display text-5xl font-bold tracking-tight leading-[1.05] md:text-6xl">
               Find the home in Dubai that fits you.
             </h1>
             <p className="mt-6 max-w-xl text-base leading-7 text-text-muted">
@@ -76,7 +76,7 @@ export function DemoSite() {
 
         <section id="homes" className="bg-surface py-16">
           <div className="mx-auto max-w-6xl px-4 md:px-6">
-            <h2 className="font-display text-4xl">Homes for sale</h2>
+            <h2 className="font-display text-4xl font-bold tracking-tight">Homes for sale</h2>
             <p className="mt-2 text-sm text-text-muted">Sample listings for demonstration purposes.</p>
             <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {PROPERTIES.map((home) => (
@@ -88,7 +88,7 @@ export function DemoSite() {
 
         <section id="how" className="py-16">
           <div className="mx-auto max-w-6xl px-4 md:px-6">
-            <h2 className="font-display text-4xl">From first message to front door</h2>
+            <h2 className="font-display text-4xl font-bold tracking-tight">From first message to front door</h2>
             <ol className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {STEPS.map((step, index) => (
                 <li key={step.title}>
@@ -103,7 +103,7 @@ export function DemoSite() {
 
         <section id="areas" className="bg-ink py-16 text-white">
           <div className="mx-auto max-w-6xl px-4 md:px-6">
-            <h2 className="font-display text-4xl">Explore by area</h2>
+            <h2 className="font-display text-4xl font-bold tracking-tight">Explore by area</h2>
             <ul className="mt-8 divide-y divide-white/15">
               {AREAS.map((item) => (
                 <li key={item.area}>
